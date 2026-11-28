@@ -1,54 +1,36 @@
 "use client";
 
 import React, { useState, useEffect, Suspense } from "react";
+import { markChecklistStep } from "@/lib/events";
+import { Spinner } from "@/components/brand/Spinner";
+import { PageLoading } from "@/components/brand/PageLoading";
+import { PageIntro } from "@/components/brand/PageIntro";
 import { useSearchParams, useRouter } from "next/navigation";
-import Link from "next/link";
 import {
   File01Icon as FileText,
-  Target01Icon as Target,
   Download01Icon as Download,
   Copy01Icon as Copy,
   Tick02Icon as Check,
   Add01Icon as Plus,
-  Delete02Icon as Trash2,
   Building02Icon as Building2,
-  Mortarboard01Icon as GraduationCap,
   Briefcase01Icon as Briefcase,
-  Award01Icon as Award,
-  LinkSquare01Icon as ExternalLink,
-  RefreshIcon as RefreshCw,
-  SlidersHorizontalIcon as Sliders,
-  EyeIcon as Eye,
-  ViewOffSlashIcon as EyeOff,
-  CheckmarkCircle02Icon as CheckCircle2,
-  FileValidationIcon as FileCheck,
-  SecurityCheckIcon as ShieldCheck,
-  SourceCodeIcon as Code2,
-  Folder01Icon as FolderGit2,
   RotateLeft01Icon as RotateCcw,
-  Layout01Icon as LayoutTemplate,
-  Layers01Icon as Layers,
-  SlidersHorizontalIcon as Settings2,
+  SourceCodeIcon as Code2,
   Dollar01Icon as DollarSign,
   ChartIncreaseIcon as TrendingUp,
   UserGroupIcon as Users,
   Activity01Icon as HeartPulse,
-  Call02Icon as Phone,
-  MapPinIcon as MapPin,
-  Mail01Icon as Mail,
-  Linkedin01Icon as Linkedin,
-  Github01Icon as Github,
-  Globe02Icon as Globe,
-  Cancel01Icon as X
+  EyeIcon as Eye,
 } from "hugeicons-react";
 import { getCandidateProfile, getJobs } from "@/lib/api";
 import { CandidateProfile, Job } from "@/types";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { EditorSection, EntryHeader, Field, RemoveButton, ViewSwitch } from "@/components/resume/StudioParts";
+import { MatchPanel, MatchResult } from "@/components/resume/MatchPanel";
+import { ContentCheck, FormatCheck } from "@/components/resume/FormatCheck";
 
 interface WorkExperienceItem {
   id: string;
@@ -1136,6 +1118,7 @@ function ResumeStudioContent() {
   const [activeTab, setActiveTab] = useState<"editor" | "diagnostics" | "preview">("editor");
   const [copied, setCopied] = useState(false);
   const [isTailoring, setIsTailoring] = useState(false);
+  const [matchResult, setMatchResult] = useState<MatchResult | null>(null);
 
   // Industry Template Preset State
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("tech");
@@ -1205,6 +1188,7 @@ function ResumeStudioContent() {
     setProjectsList(tmpl.projectsList);
     setCertificationsList(tmpl.certificationsList);
     setSkillsCategories(tmpl.skillsCategories);
+    setMatchResult(null);
   };
 
   // Reset to Current Selected Template
@@ -1228,6 +1212,7 @@ function ResumeStudioContent() {
     setProjectsList([]);
     setCertificationsList([]);
     setSkillsCategories([]);
+    setMatchResult(null);
   };
 
   // Toggle Visibility for a Specific Section
@@ -1301,42 +1286,52 @@ function ResumeStudioContent() {
     }
   };
 
-  // AI 1-Click Role Tailoring
+  // Match keywords. Honest by default: only the job's matched skills (skills it found in
+  // your profile) are added. Missing skills are shown as gaps and never written in.
   const handleTailorForJob = () => {
     if (!selectedTargetJob) return;
+    const job = selectedTargetJob;
     setIsTailoring(true);
 
     setTimeout(() => {
-      if (selectedTargetJob.title) {
-        setHeadline(selectedTargetJob.title);
+      if (job.title) {
+        setHeadline(job.title);
       }
 
-      const targetRequired = [
-        ...(selectedTargetJob.matched_skills || []),
-        ...(selectedTargetJob.missing_critical_skills || []),
-        ...(selectedTargetJob.missing_preferred_skills || []),
-      ];
+      const splitSkills = (value: string) =>
+        value
+          .split(/\s*[·,;]\s*/)
+          .map((x) => x.trim())
+          .filter(Boolean);
+      const listed = new Set(skillsCategories.flatMap((c) => splitSkills(c.skills)).map((x) => x.toLowerCase()));
+      const matched = (job.matched_skills || []).map((x) => x.trim()).filter(Boolean);
+      const toAdd: string[] = [];
+      matched.forEach((skill) => {
+        if (!listed.has(skill.toLowerCase())) {
+          listed.add(skill.toLowerCase());
+          toAdd.push(skill);
+        }
+      });
 
-      if (targetRequired.length > 0) {
-        setSkillsCategories((prev) => {
-          const updated = [...prev];
-          const techIndex = updated.findIndex((c) =>
-            c.category.toLowerCase().includes("tools") ||
-            c.category.toLowerCase().includes("competencies") ||
-            c.category.toLowerCase().includes("skills") ||
-            c.category.toLowerCase().includes("ai") ||
-            c.category.toLowerCase().includes("frontend")
+      let category = "";
+      if (toAdd.length > 0) {
+        const hints = ["skill", "competenc", "tool", "stack", "system", "technolog"];
+        let idx = skillsCategories.findIndex((c) => hints.some((h) => c.category.toLowerCase().includes(h)));
+        if (idx < 0) idx = skillsCategories.findIndex((c) => !c.category.toLowerCase().includes("language"));
+        if (idx >= 0) {
+          category = skillsCategories[idx].category;
+          setSkillsCategories((prev) =>
+            prev.map((c, i) => (i === idx ? { ...c, skills: [c.skills.trim(), ...toAdd].filter(Boolean).join(" · ") } : c))
           );
-          if (techIndex >= 0) {
-            const currentList = updated[techIndex].skills.split(" · ");
-            const merged = Array.from(new Set([...currentList, ...targetRequired.slice(0, 4)]));
-            updated[techIndex].skills = merged.join(" · ");
-          }
-          return updated;
-        });
+        } else {
+          category = "Skills";
+          setSkillsCategories((prev) => [...prev, { id: `skill-${Date.now()}`, category, skills: toAdd.join(" · ") }]);
+        }
       }
 
+      setMatchResult({ jobId: job.id, added: toAdd, category, matchedCount: matched.length });
       setIsTailoring(false);
+      markChecklistStep("tailor");
     }, 500);
   };
 
@@ -1613,949 +1608,654 @@ function ResumeStudioContent() {
       });
     }
 
-    navigator.clipboard.writeText(textLines.join("\n"));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    navigator.clipboard
+      .writeText(textLines.join("\n"))
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      })
+      .catch(() => setCopied(false));
   };
 
   const contactItems = getActiveContactItems();
 
+  const templateList = Object.values(INDUSTRY_TEMPLATES);
+  const selectedTemplate = INDUSTRY_TEMPLATES[selectedTemplateId];
+  const currentMatch =
+    matchResult && selectedTargetJob && matchResult.jobId === selectedTargetJob.id ? matchResult : null;
+  // One mango next step: Match keywords while a target job is picked and not matched yet, otherwise Download PDF.
+  const matchIsNext = !!selectedTargetJob && !currentMatch;
+  const editorPane = activeTab === "diagnostics" ? "diagnostics" : "editor";
+
+  const contentChecks: ContentCheck[] = [
+    {
+      id: "name",
+      label: "Name and headline filled in",
+      done: !!fullName.trim() && !!headline.trim(),
+      hint: "Add your name and the job you're going for.",
+    },
+    {
+      id: "contact",
+      label: "Email and phone on the resume",
+      done: visibleContactFields.email && !!email.trim() && visibleContactFields.phone && !!phone.trim(),
+      hint: "Add both so recruiters can reach you.",
+    },
+    {
+      id: "bullets",
+      label: "A bullet under every position",
+      done:
+        sectionVisibility.experience &&
+        experienceList.length > 0 &&
+        experienceList.every((e) => e.bullets.some((b) => b.trim())),
+      hint: !sectionVisibility.experience
+        ? "Your work experience section is hidden."
+        : experienceList.length === 0
+        ? "Add a position. Internships, part-time, and volunteer work all count."
+        : "Say what you did and what changed because of it.",
+    },
+    {
+      id: "skills",
+      label: "Skills listed",
+      done: sectionVisibility.skills && skillsCategories.some((c) => c.skills.trim()),
+      hint: "Turn on the skills section and list the skills you really have.",
+    },
+    {
+      id: "match",
+      label: selectedTargetJob ? `Matched to ${selectedTargetJob.title}` : "Matched to a job",
+      done: !!currentMatch,
+      hint: selectedTargetJob ? "Press Match keywords above." : "Pick a target job above, then press Match keywords.",
+    },
+  ];
+
+  const updateEducation = (id: string, patch: Partial<EducationItem>) =>
+    setEducationList(educationList.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  const updateExperience = (id: string, patch: Partial<WorkExperienceItem>) =>
+    setExperienceList(experienceList.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  const updateProject = (id: string, patch: Partial<ProjectItem>) =>
+    setProjectsList(projectsList.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  const updateCertification = (id: string, patch: Partial<CertificationItem>) =>
+    setCertificationsList(certificationsList.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  const updateSkillCategory = (id: string, patch: Partial<SkillCategoryItem>) =>
+    setSkillsCategories(skillsCategories.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+
+  const removeContactAction = (field: "github" | "portfolio", name: string) => (
+    <button
+      type="button"
+      onClick={() => toggleContactField(field)}
+      aria-label={`Remove ${name} from resume`}
+      className="rounded-full px-2 py-0.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-melon-soft hover:text-melon-ink"
+    >
+      Remove
+    </button>
+  );
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight flex items-center gap-2.5">
-            <FileCheck className="w-7 h-7 text-primary" />
-            <span>ATS Resume Studio</span>
-            <Badge variant="outline" className="text-xs font-mono border-primary/30 text-primary bg-primary/5">
-              Standard 1-Page Layout
-            </Badge>
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Build and export machine-parseable, single-page vector PDF resumes with pure black text and balanced professional spacing across any industry.
-          </p>
-        </div>
-
-        {/* Global Action Toolbar */}
-        <div className="flex items-center gap-2 flex-wrap shrink-0 w-full sm:w-auto">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleCopyPlainText}
-            className="h-9 px-3 text-xs font-semibold gap-1.5 border-border hover:bg-muted flex-1 sm:flex-initial"
-          >
-            {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copied ? "Copied" : "Copy ATS Text"}</span>
-          </Button>
-
-          <Button
-            id="tour-resume-pdf-btn"
-            onClick={handleDownloadPDF}
-            variant="default"
-            size="sm"
-            className="h-9 px-4 text-xs font-semibold gap-1.5 shadow-sm bg-primary hover:bg-primary/90 text-primary-foreground flex-1 sm:flex-initial"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Download ATS PDF</span>
-          </Button>
-        </div>
-      </div>
-
-      {/* Preset & Optimization Bar */}
-      <Card id="tour-resume-preset-card" className="border-border bg-card p-3.5 sm:p-4 space-y-4 no-print">
-        {/* Industry Preset Visual Cards */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <label className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
-              <LayoutTemplate className="w-3.5 h-3.5 text-primary" />
-              <span>Select Industry Template</span>
-            </label>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleResetToCurrentTemplate}
-                className="text-muted-foreground hover:text-foreground text-[11px] font-medium flex items-center gap-1"
-                title="Reload default data for this template"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span>Reset Template Data</span>
-              </button>
-              <span className="text-muted-foreground/40">|</span>
-              <button
-                type="button"
-                onClick={handleClearAll}
-                className="text-muted-foreground hover:text-rose-500 text-[11px] font-medium"
-              >
-                Clear All
-              </button>
-            </div>
-          </div>
-
-          {/* Clean Icon-Based Industry Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
-            {Object.values(INDUSTRY_TEMPLATES).map((tmpl) => {
-              const isSelected = selectedTemplateId === tmpl.id;
-              return (
-                <button
-                  key={tmpl.id}
-                  type="button"
-                  onClick={() => handleSelectIndustryTemplate(tmpl.id)}
-                  className={cn(
-                    "flex flex-col items-center justify-center p-2.5 rounded-lg border text-center transition-all group",
-                    isSelected
-                      ? "border-primary bg-primary/10 text-foreground font-semibold shadow-xs"
-                      : "border-border bg-muted/20 text-muted-foreground hover:bg-muted hover:text-foreground"
-                  )}
-                >
-                  <TemplateIcon
-                    name={tmpl.iconName}
-                    className={cn(
-                      "w-4 h-4 mb-1.5 transition-colors",
-                      isSelected ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
-                    )}
-                  />
-                  <span className="text-[11px] leading-tight line-clamp-2">{tmpl.name}</span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="text-[11px] text-muted-foreground pt-0.5">
-            {INDUSTRY_TEMPLATES[selectedTemplateId]?.description || "Customize headers, titles, and section visibility below."}
-          </p>
-        </div>
-
-        {/* Target Job Optimization Option */}
-        <div className="pt-2 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-1.5">
-              <Target className="w-3.5 h-3.5 text-primary" />
-              <span className="text-xs font-bold uppercase tracking-wider text-foreground">Target Role Optimization (Optional)</span>
-              {selectedTargetJob && (
-                <Badge variant="secondary" className="text-[10px] uppercase font-mono">
-                  {selectedTargetJob.source}
-                </Badge>
-              )}
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              {selectedTargetJob
-                ? `Aligns keywords with ${selectedTargetJob.title} at ${selectedTargetJob.company}.`
-                : "Select a job from your pipeline to automatically match competencies and keywords."}
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full sm:w-auto">
-            <select
-              aria-label="Target Job Selection"
-              value={selectedTargetJob?.id || ""}
-              onChange={(e) => handleSelectTargetJob(e.target.value)}
-              className="bg-background border border-border rounded-md px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring font-medium h-8 w-full sm:w-auto sm:max-w-xs"
+      <PageIntro
+        className="no-print"
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleCopyPlainText}
+              title="Copy the resume as plain text, for pasting into application forms"
             >
-              <option value="">-- Standalone General Resume --</option>
-              {availableJobs.map((j) => (
-                <option key={j.id} value={j.id}>
-                  {j.title} ({j.company})
-                </option>
-              ))}
-            </select>
+              {copied ? <Check className="h-4 w-4 text-cala-ink" /> : <Copy className="h-4 w-4" />}
+              <span aria-live="polite">{copied ? "Copied" : "Copy as text"}</span>
+            </Button>
+            <Button
+              type="button"
+              variant={matchIsNext ? "default" : "next"}
+              onClick={handleDownloadPDF}
+              title="Opens your browser's print window. Choose Save as PDF."
+            >
+              <Download className="h-4 w-4" />
+              Download PDF
+            </Button>
+          </>
+        }
+      >
+        Build a clean, single-column resume and match it to a job&apos;s keywords. Download it as a PDF when it&apos;s ready.
+      </PageIntro>
 
-            {selectedTargetJob && (
-              <Button
-                size="sm"
-                onClick={handleTailorForJob}
-                disabled={isTailoring}
-                className="h-8 px-3 text-xs font-semibold gap-1.5 bg-primary text-primary-foreground shrink-0 w-full sm:w-auto"
-              >
-                <Sliders className={cn("w-3.5 h-3.5", isTailoring && "animate-spin")} />
-                <span>{isTailoring ? "Tailoring..." : "Align Keywords"}</span>
-              </Button>
-            )}
-          </div>
-        </div>
-      </Card>
+      <MatchPanel
+        className="no-print"
+        jobs={availableJobs}
+        loading={loading}
+        selectedJob={selectedTargetJob}
+        onSelect={handleSelectTargetJob}
+        onMatch={handleTailorForJob}
+        isMatching={isTailoring}
+        matchIsNext={matchIsNext}
+        result={currentMatch}
+        skillsHidden={!sectionVisibility.skills}
+      />
 
-      {/* Mobile Tab Segmented Switcher (Visible only on <lg screens) */}
-      <div className="flex lg:hidden items-center bg-card border border-border rounded-xl p-1 gap-1 no-print">
-        <button
-          onClick={() => setActiveTab("editor")}
-          className={cn(
-            "flex-1 py-2 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5",
-            activeTab === "editor"
-              ? "bg-primary text-primary-foreground shadow-xs"
-              : "text-muted-foreground hover:text-foreground hover:bg-muted"
-          )}
-        >
-          <Sliders className="w-3.5 h-3.5" />
-          <span>Editor</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("preview")}
-          className={cn(
-            "flex-1 py-2 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5",
-            activeTab === "preview"
-              ? "bg-primary text-primary-foreground shadow-xs"
-              : "text-muted-foreground hover:text-foreground hover:bg-muted"
-          )}
-        >
-          <Eye className="w-3.5 h-3.5" />
-          <span>Live Preview</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("diagnostics")}
-          className={cn(
-            "flex-1 py-2 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5",
-            activeTab === "diagnostics"
-              ? "bg-primary text-primary-foreground shadow-xs"
-              : "text-muted-foreground hover:text-foreground hover:bg-muted"
-          )}
-        >
-          <ShieldCheck className="w-3.5 h-3.5" />
-          <span>Quality Check</span>
-        </button>
-      </div>
+      {/* Mobile view switcher (below lg) */}
+      <ViewSwitch
+        className="no-print lg:hidden"
+        stretch
+        label="Resume view"
+        value={activeTab}
+        onChange={setActiveTab}
+        options={[
+          { value: "editor", label: "Edit" },
+          { value: "preview", label: "Preview" },
+          { value: "diagnostics", label: "Format check" },
+        ]}
+      />
 
       {/* Main Studio Grid: Editor (Left 6 Cols) & Live Preview (Right 6 Cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Panel: Structured Editor (6 Cols) */}
-        <div className={cn("lg:col-span-6 space-y-4 no-print", activeTab === "preview" ? "hidden lg:block" : "block")}>
-          <div className="hidden lg:flex items-center justify-between bg-card border border-border rounded-xl p-1.5">
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => setActiveTab("editor")}
-                className={cn(
-                  "px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5",
-                  activeTab === "editor"
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                )}
+        <div
+          className={cn(
+            "lg:col-span-6 flex-col gap-5 no-print",
+            activeTab === "preview" ? "hidden lg:flex" : "flex"
+          )}
+        >
+          <ViewSwitch
+            className="hidden self-start lg:inline-flex"
+            label="Editor view"
+            value={editorPane}
+            onChange={(v) => setActiveTab(v)}
+            options={[
+              { value: "editor", label: "Edit" },
+              { value: "diagnostics", label: "Format check" },
+            ]}
+          />
+
+          {editorPane === "editor" && (
+            <>
+              {/* Example resumes */}
+              <EditorSection
+                id="examples"
+                title="Start from an example"
+                description="Each example fills the editor with a sample resume for that field. Picking one replaces what's in the editor."
               >
-                <Sliders className="w-3.5 h-3.5" />
-                <span>Resume Content &amp; Headings</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab("diagnostics")}
-                className={cn(
-                  "px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5",
-                  activeTab === "diagnostics"
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                )}
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>ATS Quality Check</span>
-              </button>
-            </div>
-
-            <Badge variant="outline" className="text-[11px] font-mono text-muted-foreground flex items-center gap-1">
-              <TemplateIcon name={INDUSTRY_TEMPLATES[selectedTemplateId]?.iconName || "file"} className="w-3 h-3" />
-              <span>{INDUSTRY_TEMPLATES[selectedTemplateId]?.name}</span>
-            </Badge>
-          </div>
-
-          {/* Tab 1: Editor Form */}
-          {activeTab === "editor" && (
-            <div className="space-y-4">
-              {/* Header Info */}
-              <Card className="border-border bg-card p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5 text-primary" />
-                    <span>Header &amp; Contact Details</span>
-                  </h3>
-                  <div className="flex items-center gap-1.5 text-[11px]">
-                    {!visibleContactFields.github && (
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {templateList.map((tmpl) => {
+                    const isSelected = selectedTemplateId === tmpl.id;
+                    return (
                       <button
+                        key={tmpl.id}
                         type="button"
-                        onClick={() => toggleContactField("github")}
-                        className="text-primary hover:underline flex items-center gap-1"
+                        aria-pressed={isSelected}
+                        onClick={() => handleSelectIndustryTemplate(tmpl.id)}
+                        className={cn(
+                          "flex min-h-[80px] flex-col items-start justify-between gap-2 rounded-2xl border-1.5 p-3 text-left transition-colors",
+                          isSelected ? "border-foreground bg-secondary" : "border-input bg-card hover:border-foreground/30"
+                        )}
                       >
-                        <Plus className="w-3 h-3" />
-                        <span>Add GitHub</span>
+                        <TemplateIcon
+                          name={tmpl.iconName}
+                          className={cn("h-5 w-5", isSelected ? "text-foreground" : "text-muted-foreground")}
+                        />
+                        <span className="text-[13px] font-bold leading-snug text-foreground">{tmpl.name}</span>
                       </button>
-                    )}
-                    {!visibleContactFields.portfolio && (
-                      <button
-                        type="button"
-                        onClick={() => toggleContactField("portfolio")}
-                        className="text-primary hover:underline flex items-center gap-1 ml-2"
-                      >
-                        <Plus className="w-3 h-3" />
-                        <span>Add Website</span>
-                      </button>
-                    )}
+                    );
+                  })}
+                </div>
+                <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-[13px] leading-relaxed text-muted-foreground">{selectedTemplate?.description}</p>
+                  <div className="flex shrink-0 flex-wrap gap-1">
+                    <Button type="button" variant="ghost" size="sm" onClick={handleResetToCurrentTemplate}>
+                      <RotateCcw className="h-4 w-4" />
+                      Reload example
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" onClick={handleClearAll}>
+                      Clear all
+                    </Button>
                   </div>
                 </div>
+              </EditorSection>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="text-[11px] font-semibold text-muted-foreground">Full Name</label>
+              {/* Name and contact */}
+              <EditorSection id="contact" title="Name and contact">
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <Field id="resume-full-name" label="Full name">
                     <Input
+                      id="resume-full-name"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder="FULL NAME"
-                      className="h-8 text-xs bg-background"
+                      placeholder="Your full name"
+                      autoComplete="name"
                     />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-semibold text-muted-foreground">Professional Headline / Target Role</label>
+                  </Field>
+                  <Field id="resume-headline" label="Headline or target job">
                     <Input
+                      id="resume-headline"
                       value={headline}
                       onChange={(e) => setHeadline(e.target.value)}
-                      placeholder="e.g. Operations Director · Senior Marketing Strategist"
-                      className="h-8 text-xs bg-background"
+                      placeholder="e.g. Marketing Associate"
                     />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-                      <Mail className="w-3 h-3" />
-                      <span>Email Address</span>
-                    </label>
+                  </Field>
+                  <Field id="resume-email" label="Email">
                     <Input
+                      id="resume-email"
+                      type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="name@example.com"
-                      className="h-8 text-xs bg-background"
+                      autoComplete="email"
                     />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-                      <Phone className="w-3 h-3" />
-                      <span>Phone Number</span>
-                    </label>
+                  </Field>
+                  <Field id="resume-phone" label="Phone">
                     <Input
+                      id="resume-phone"
+                      type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      placeholder="(555) 019-2834"
-                      className="h-8 text-xs bg-background"
+                      placeholder="e.g. 0917 123 4567"
+                      autoComplete="tel"
                     />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-                      <MapPin className="w-3 h-3" />
-                      <span>Location</span>
-                    </label>
+                  </Field>
+                  <Field id="resume-location" label="Location">
                     <Input
+                      id="resume-location"
                       value={location}
                       onChange={(e) => setLocation(e.target.value)}
-                      placeholder="City, State (e.g. Chicago, IL)"
-                      className="h-8 text-xs bg-background"
+                      placeholder="City, country"
                     />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-                      <Linkedin className="w-3 h-3" />
-                      <span>LinkedIn Profile</span>
-                    </label>
+                  </Field>
+                  <Field id="resume-linkedin" label="LinkedIn">
                     <Input
+                      id="resume-linkedin"
                       value={linkedin}
                       onChange={(e) => setLinkedin(e.target.value)}
                       placeholder="linkedin.com/in/username"
-                      className="h-8 text-xs bg-background"
                     />
-                  </div>
-
-                  {/* Industry-specific / optional GitHub */}
+                  </Field>
                   {visibleContactFields.github && (
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-                          <Github className="w-3 h-3" />
-                          <span>GitHub URL</span>
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => toggleContactField("github")}
-                          className="text-muted-foreground hover:text-rose-500 text-[10px]"
-                          title="Remove GitHub field"
-                        >
-                          Remove
-                        </button>
-                      </div>
+                    <Field id="resume-github" label="GitHub" action={removeContactAction("github", "GitHub")}>
                       <Input
+                        id="resume-github"
                         value={github}
                         onChange={(e) => setGithub(e.target.value)}
                         placeholder="github.com/username"
-                        className="h-8 text-xs bg-background"
                       />
-                    </div>
+                    </Field>
                   )}
-
-                  {/* Industry-specific / optional Portfolio */}
                   {visibleContactFields.portfolio && (
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-                          <Globe className="w-3 h-3" />
-                          <span>Portfolio / Website</span>
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => toggleContactField("portfolio")}
-                          className="text-muted-foreground hover:text-rose-500 text-[10px]"
-                          title="Remove Website field"
-                        >
-                          Remove
-                        </button>
-                      </div>
+                    <Field id="resume-portfolio" label="Website or portfolio" action={removeContactAction("portfolio", "website")}>
                       <Input
+                        id="resume-portfolio"
                         value={portfolio}
                         onChange={(e) => setPortfolio(e.target.value)}
-                        placeholder="portfolio.com"
-                        className="h-8 text-xs bg-background"
+                        placeholder="yourname.com"
                       />
-                    </div>
+                    </Field>
                   )}
                 </div>
-              </Card>
+                {(!visibleContactFields.github || !visibleContactFields.portfolio) && (
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    {!visibleContactFields.github && (
+                      <Button type="button" variant="outline" size="sm" onClick={() => toggleContactField("github")}>
+                        <Plus className="h-4 w-4" />
+                        Add GitHub
+                      </Button>
+                    )}
+                    {!visibleContactFields.portfolio && (
+                      <Button type="button" variant="outline" size="sm" onClick={() => toggleContactField("portfolio")}>
+                        <Plus className="h-4 w-4" />
+                        Add website
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </EditorSection>
 
               {/* Education */}
-              <Card className="border-border bg-card p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    <GraduationCap className="w-3.5 h-3.5 text-primary shrink-0" />
-                    <Input
-                      aria-label="Education Section Title"
-                      value={sectionTitles.education}
-                      onChange={(e) => handleUpdateSectionTitle("education", e.target.value)}
-                      className="h-7 text-xs font-bold uppercase w-40 bg-background/50 border-border"
-                      title="Click to customize section title"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleSectionVisibility("education")}
-                      className={cn(
-                        "flex items-center gap-1 text-[11px] px-2 py-1 rounded border transition-colors",
-                        sectionVisibility.education
-                          ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5"
-                          : "border-muted text-muted-foreground hover:text-foreground"
-                      )}
-                      title="Toggle section visibility on PDF and preview"
-                    >
-                      {sectionVisibility.education ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
-                      <span>{sectionVisibility.education ? "Visible" : "Hidden"}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setEducationList([
-                          ...educationList,
-                          { id: `edu-${Date.now()}`, school: "Institution Name", location: "City, State", degree: "Degree Title" },
-                        ])
-                      }
-                      className="text-primary hover:underline font-medium text-[11px]"
-                    >
-                      + Add School
-                    </button>
-                  </div>
-                </div>
-
-                {!sectionVisibility.education && (
-                  <p className="text-[11px] text-muted-foreground bg-muted/40 p-2 rounded italic">
-                    This section is hidden from the resume preview and PDF export. Click "Hidden" to show.
-                  </p>
+              <EditorSection
+                id="education"
+                title="Education"
+                visible={sectionVisibility.education}
+                onToggleVisible={() => toggleSectionVisibility("education")}
+                resumeHeading={sectionTitles.education}
+                onResumeHeadingChange={(v) => handleUpdateSectionTitle("education", v)}
+                addLabel="Add school"
+                onAdd={() =>
+                  setEducationList([
+                    ...educationList,
+                    { id: `edu-${Date.now()}`, school: "Institution Name", location: "City, State", degree: "Degree Title" },
+                  ])
+                }
+              >
+                {educationList.length > 0 && (
+                  <ul className="mt-5 divide-y divide-border border-y border-border">
+                    {educationList.map((edu, idx) => (
+                      <li key={edu.id} className="space-y-3 py-5">
+                        <EntryHeader
+                          label={`School ${idx + 1}`}
+                          removeLabel={`Remove school ${idx + 1}`}
+                          onRemove={
+                            educationList.length > 1
+                              ? () => setEducationList(educationList.filter((e) => e.id !== edu.id))
+                              : undefined
+                          }
+                        />
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <Field id={`${edu.id}-school`} label="School">
+                            <Input
+                              id={`${edu.id}-school`}
+                              value={edu.school}
+                              onChange={(e) => updateEducation(edu.id, { school: e.target.value })}
+                              placeholder="School or university"
+                            />
+                          </Field>
+                          <Field id={`${edu.id}-location`} label="Location">
+                            <Input
+                              id={`${edu.id}-location`}
+                              value={edu.location}
+                              onChange={(e) => updateEducation(edu.id, { location: e.target.value })}
+                              placeholder="City, country"
+                            />
+                          </Field>
+                          <Field id={`${edu.id}-degree`} label="Degree" className="sm:col-span-2">
+                            <Input
+                              id={`${edu.id}-degree`}
+                              value={edu.degree}
+                              onChange={(e) => updateEducation(edu.id, { degree: e.target.value })}
+                              placeholder="e.g. Bachelor of Science in Business Administration"
+                            />
+                          </Field>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 )}
+              </EditorSection>
 
-                {sectionVisibility.education && educationList.map((edu, idx) => (
-                  <div key={edu.id} className="p-3 rounded-lg border border-border bg-muted/20 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-mono text-muted-foreground">Education #{idx + 1}</span>
-                      {educationList.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => setEducationList(educationList.filter((e) => e.id !== edu.id))}
-                          className="text-muted-foreground hover:text-rose-500 p-1"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <Input
-                        value={edu.school}
-                        onChange={(e) => setEducationList(educationList.map((item) => item.id === edu.id ? { ...item, school: e.target.value } : item))}
-                        placeholder="Institution Name"
-                        className="h-8 text-xs bg-background"
-                      />
-                      <Input
-                        value={edu.location}
-                        onChange={(e) => setEducationList(educationList.map((item) => item.id === edu.id ? { ...item, location: e.target.value } : item))}
-                        placeholder="Location (e.g. City, State)"
-                        className="h-8 text-xs bg-background"
-                      />
-                      <Input
-                        value={edu.degree}
-                        onChange={(e) => setEducationList(educationList.map((item) => item.id === edu.id ? { ...item, degree: e.target.value } : item))}
-                        placeholder="Degree Title (e.g. Bachelor of Science in Business Management)"
-                        className="h-8 text-xs bg-background sm:col-span-2"
-                      />
-                    </div>
-                  </div>
-                ))}
-              </Card>
-
-              {/* Work Experience */}
-              <Card className="border-border bg-card p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    <Briefcase className="w-3.5 h-3.5 text-primary shrink-0" />
-                    <Input
-                      aria-label="Work Experience Section Title"
-                      value={sectionTitles.experience}
-                      onChange={(e) => handleUpdateSectionTitle("experience", e.target.value)}
-                      className="h-7 text-xs font-bold uppercase w-52 bg-background/50 border-border"
-                      title="Click to customize section title"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleSectionVisibility("experience")}
-                      className={cn(
-                        "flex items-center gap-1 text-[11px] px-2 py-1 rounded border transition-colors",
-                        sectionVisibility.experience
-                          ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5"
-                          : "border-muted text-muted-foreground hover:text-foreground"
-                      )}
-                      title="Toggle section visibility on PDF and preview"
-                    >
-                      {sectionVisibility.experience ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
-                      <span>{sectionVisibility.experience ? "Visible" : "Hidden"}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExperienceList([
-                          ...experienceList,
-                          {
-                            id: `exp-${Date.now()}`,
-                            company: "Company Name",
-                            location: "Location",
-                            role: "Role Title",
-                            period: "2024 – Present",
-                            bullets: ["Led key initiatives and achieved measurable organizational outcomes."],
-                          },
-                        ])
-                      }
-                      className="text-primary hover:underline font-medium text-[11px]"
-                    >
-                      + Add Position
-                    </button>
-                  </div>
-                </div>
-
-                {!sectionVisibility.experience && (
-                  <p className="text-[11px] text-muted-foreground bg-muted/40 p-2 rounded italic">
-                    This section is hidden from the resume preview and PDF export. Click "Hidden" to show.
-                  </p>
-                )}
-
-                {sectionVisibility.experience && (
-                  <div className="space-y-3">
+              {/* Work experience */}
+              <EditorSection
+                id="experience"
+                title="Work experience"
+                visible={sectionVisibility.experience}
+                onToggleVisible={() => toggleSectionVisibility("experience")}
+                resumeHeading={sectionTitles.experience}
+                onResumeHeadingChange={(v) => handleUpdateSectionTitle("experience", v)}
+                addLabel="Add position"
+                onAdd={() =>
+                  setExperienceList([
+                    ...experienceList,
+                    {
+                      id: `exp-${Date.now()}`,
+                      company: "Company Name",
+                      location: "Location",
+                      role: "Role Title",
+                      period: "2024 – Present",
+                      bullets: ["Led key initiatives and achieved measurable organizational outcomes."],
+                    },
+                  ])
+                }
+              >
+                {experienceList.length > 0 && (
+                  <ul className="mt-5 divide-y divide-border border-y border-border">
                     {experienceList.map((exp, expIdx) => (
-                      <div key={exp.id} className="p-3 rounded-lg border border-border bg-muted/20 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-mono text-muted-foreground">Position #{expIdx + 1}</span>
-                          {experienceList.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => setExperienceList(experienceList.filter((e) => e.id !== exp.id))}
-                              className="text-muted-foreground hover:text-rose-500 p-1"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
+                      <li key={exp.id} className="space-y-3 py-5">
+                        <EntryHeader
+                          label={`Position ${expIdx + 1}`}
+                          removeLabel={`Remove position ${expIdx + 1}`}
+                          onRemove={
+                            experienceList.length > 1
+                              ? () => setExperienceList(experienceList.filter((e) => e.id !== exp.id))
+                              : undefined
+                          }
+                        />
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <Field id={`${exp.id}-company`} label="Company">
+                            <Input
+                              id={`${exp.id}-company`}
+                              value={exp.company}
+                              onChange={(e) => updateExperience(exp.id, { company: e.target.value })}
+                              placeholder="Company or organization"
+                            />
+                          </Field>
+                          <Field id={`${exp.id}-location`} label="Location">
+                            <Input
+                              id={`${exp.id}-location`}
+                              value={exp.location}
+                              onChange={(e) => updateExperience(exp.id, { location: e.target.value })}
+                              placeholder="City, or Remote"
+                            />
+                          </Field>
+                          <Field id={`${exp.id}-role`} label="Job title">
+                            <Input
+                              id={`${exp.id}-role`}
+                              value={exp.role}
+                              onChange={(e) => updateExperience(exp.id, { role: e.target.value })}
+                              placeholder="e.g. Marketing Intern"
+                            />
+                          </Field>
+                          <Field id={`${exp.id}-period`} label="Dates">
+                            <Input
+                              id={`${exp.id}-period`}
+                              value={exp.period}
+                              onChange={(e) => updateExperience(exp.id, { period: e.target.value })}
+                              placeholder="e.g. 2023 – Present"
+                            />
+                          </Field>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <Input
-                            value={exp.company}
-                            onChange={(e) => setExperienceList(experienceList.map((item) => item.id === exp.id ? { ...item, company: e.target.value } : item))}
-                            placeholder="Company / Organization Name"
-                            className="h-8 text-xs bg-background"
-                          />
-                          <Input
-                            value={exp.location}
-                            onChange={(e) => setExperienceList(experienceList.map((item) => item.id === exp.id ? { ...item, location: e.target.value } : item))}
-                            placeholder="Location (e.g. Remote, City, State)"
-                            className="h-8 text-xs bg-background"
-                          />
-                          <Input
-                            value={exp.role}
-                            onChange={(e) => setExperienceList(experienceList.map((item) => item.id === exp.id ? { ...item, role: e.target.value } : item))}
-                            placeholder="Role Title (e.g. Operations Manager)"
-                            className="h-8 text-xs bg-background"
-                          />
-                          <Input
-                            value={exp.period}
-                            onChange={(e) => setExperienceList(experienceList.map((item) => item.id === exp.id ? { ...item, period: e.target.value } : item))}
-                            placeholder="Period (e.g. 2023 – Present)"
-                            className="h-8 text-xs bg-background"
-                          />
-                        </div>
-
-                        {/* Bullets */}
-                        <div className="space-y-1.5 pt-1">
-                          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                            <span className="font-semibold text-foreground">Bullet Achievements &amp; Metrics</span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExperienceList(
-                                  experienceList.map((item) =>
-                                    item.id === exp.id ? { ...item, bullets: [...item.bullets, "Executed key operational improvements resulting in quantifiable performance gains."] } : item
-                                  )
-                                )
-                              }
-                              className="text-primary hover:underline font-medium text-[11px]"
-                            >
-                              + Add Bullet
-                            </button>
-                          </div>
-
-                          {exp.bullets.map((bullet, bIdx) => (
-                            <div key={bIdx} className="flex items-start gap-1.5">
-                              <span className="text-muted-foreground text-xs mt-1">•</span>
-                              <Textarea
-                                value={bullet}
-                                onChange={(e) => {
-                                  const newBullets = [...exp.bullets];
-                                  newBullets[bIdx] = e.target.value;
-                                  setExperienceList(experienceList.map((item) => item.id === exp.id ? { ...item, bullets: newBullets } : item));
-                                }}
-                                rows={2}
-                                className="text-xs bg-background leading-relaxed flex-1"
-                              />
-                              {exp.bullets.length > 1 && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setExperienceList(
-                                      experienceList.map((item) =>
-                                        item.id === exp.id ? { ...item, bullets: item.bullets.filter((_, idx) => idx !== bIdx) } : item
-                                      )
-                                    );
+                        <div className="space-y-2 pt-1">
+                          <p id={`${exp.id}-bullets`} className="text-[13px] font-bold text-foreground">
+                            What you did
+                          </p>
+                          <ul className="space-y-2" aria-labelledby={`${exp.id}-bullets`}>
+                            {exp.bullets.map((bullet, bIdx) => (
+                              <li key={bIdx} className="flex items-start gap-1.5">
+                                <Textarea
+                                  aria-label={`Position ${expIdx + 1}, bullet ${bIdx + 1}`}
+                                  value={bullet}
+                                  onChange={(e) => {
+                                    const newBullets = [...exp.bullets];
+                                    newBullets[bIdx] = e.target.value;
+                                    updateExperience(exp.id, { bullets: newBullets });
                                   }}
-                                  className="text-muted-foreground hover:text-rose-500 p-1 mt-1"
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                </button>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </Card>
-
-              {/* Projects / Key Initiatives */}
-              <Card className="border-border bg-card p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    <FolderGit2 className="w-3.5 h-3.5 text-primary shrink-0" />
-                    <Input
-                      aria-label="Projects Section Title"
-                      value={sectionTitles.projects}
-                      onChange={(e) => handleUpdateSectionTitle("projects", e.target.value)}
-                      className="h-7 text-xs font-bold uppercase w-60 bg-background/50 border-border"
-                      title="Click to customize section title (e.g. KEY INITIATIVES & CAMPAIGNS)"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleSectionVisibility("projects")}
-                      className={cn(
-                        "flex items-center gap-1 text-[11px] px-2 py-1 rounded border transition-colors",
-                        sectionVisibility.projects
-                          ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5"
-                          : "border-muted text-muted-foreground hover:text-foreground"
-                      )}
-                      title="Toggle section visibility on PDF and preview"
-                    >
-                      {sectionVisibility.projects ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
-                      <span>{sectionVisibility.projects ? "Visible" : "Hidden"}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setProjectsList([
-                          ...projectsList,
-                          { id: `proj-${Date.now()}`, title: "Initiative Title", tagline: "Summary of outcome and key impact", technologies: "Tools / Methodologies used" },
-                        ])
-                      }
-                      className="text-primary hover:underline font-medium text-[11px]"
-                    >
-                      + Add Item
-                    </button>
-                  </div>
-                </div>
-
-                {!sectionVisibility.projects && (
-                  <p className="text-[11px] text-muted-foreground bg-muted/40 p-2 rounded italic">
-                    This section is hidden from the resume preview and PDF export. Click "Hidden" to show.
-                  </p>
-                )}
-
-                {sectionVisibility.projects && (
-                  <div className="space-y-2">
-                    {projectsList.map((proj) => (
-                      <div key={proj.id} className="p-2.5 rounded-lg border border-border bg-muted/20 space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-mono text-muted-foreground">Item Entry</span>
-                          <button
+                                  rows={2}
+                                  className="min-h-[72px] flex-1"
+                                />
+                                {exp.bullets.length > 1 && (
+                                  <RemoveButton
+                                    label={`Remove bullet ${bIdx + 1} from position ${expIdx + 1}`}
+                                    className="mt-1.5"
+                                    onClick={() =>
+                                      updateExperience(exp.id, { bullets: exp.bullets.filter((_, idx) => idx !== bIdx) })
+                                    }
+                                  />
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                          <Button
                             type="button"
-                            onClick={() => setProjectsList(projectsList.filter((p) => p.id !== proj.id))}
-                            className="text-muted-foreground hover:text-rose-500 p-1"
+                            variant="ghost"
+                            size="sm"
+                            className="-ml-2"
+                            onClick={() =>
+                              updateExperience(exp.id, {
+                                bullets: [
+                                  ...exp.bullets,
+                                  "Executed key operational improvements resulting in quantifiable performance gains.",
+                                ],
+                              })
+                            }
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                            <Plus className="h-4 w-4" />
+                            Add bullet
+                          </Button>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <Input
-                            value={proj.title}
-                            onChange={(e) => setProjectsList(projectsList.map((p) => p.id === proj.id ? { ...p, title: e.target.value } : p))}
-                            placeholder="Title (e.g. Enterprise ERP Transformation)"
-                            className="h-8 text-xs bg-background"
-                          />
-                          <Input
-                            value={proj.technologies}
-                            onChange={(e) => setProjectsList(projectsList.map((p) => p.id === proj.id ? { ...p, technologies: e.target.value } : p))}
-                            placeholder="Tools / Core Focus (e.g. SAP ERP · Power BI · RACI)"
-                            className="h-8 text-xs bg-background"
-                          />
-                        </div>
-                        <Input
-                          value={proj.tagline}
-                          onChange={(e) => setProjectsList(projectsList.map((p) => p.id === proj.id ? { ...p, tagline: e.target.value } : p))}
-                          placeholder="Tagline / Description of outcome"
-                          className="h-8 text-xs bg-background"
-                        />
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
-              </Card>
+              </EditorSection>
 
-              {/* Certifications / Credentials */}
-              <Card className="border-border bg-card p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    <Award className="w-3.5 h-3.5 text-primary shrink-0" />
-                    <Input
-                      aria-label="Certifications Section Title"
-                      value={sectionTitles.certifications}
-                      onChange={(e) => handleUpdateSectionTitle("certifications", e.target.value)}
-                      className="h-7 text-xs font-bold uppercase w-56 bg-background/50 border-border"
-                      title="Click to customize section title"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleSectionVisibility("certifications")}
-                      className={cn(
-                        "flex items-center gap-1 text-[11px] px-2 py-1 rounded border transition-colors",
-                        sectionVisibility.certifications
-                          ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5"
-                          : "border-muted text-muted-foreground hover:text-foreground"
-                      )}
-                      title="Toggle section visibility on PDF and preview"
-                    >
-                      {sectionVisibility.certifications ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
-                      <span>{sectionVisibility.certifications ? "Visible" : "Hidden"}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCertificationsList([
-                          ...certificationsList,
-                          { id: `cert-${Date.now()}`, name: "Certification Name", details: "Issuing Body · Relevant Topics" },
-                        ])
-                      }
-                      className="text-primary hover:underline font-medium text-[11px]"
-                    >
-                      + Add Credential
-                    </button>
-                  </div>
-                </div>
-
-                {!sectionVisibility.certifications && (
-                  <p className="text-[11px] text-muted-foreground bg-muted/40 p-2 rounded italic">
-                    This section is hidden from the resume preview and PDF export. Click "Hidden" to show.
-                  </p>
-                )}
-
-                {sectionVisibility.certifications && (
-                  <div className="space-y-2">
-                    {certificationsList.map((cert) => (
-                      <div key={cert.id} className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-2 rounded-lg border border-border bg-muted/20 items-center">
-                        <Input
-                          value={cert.name}
-                          onChange={(e) => setCertificationsList(certificationsList.map((c) => c.id === cert.id ? { ...c, name: e.target.value } : c))}
-                          placeholder="Credential (e.g. PMP, CPA, SHRM-SCP)"
-                          className="h-8 text-xs bg-background font-semibold"
+              {/* Projects */}
+              <EditorSection
+                id="projects"
+                title="Projects"
+                visible={sectionVisibility.projects}
+                onToggleVisible={() => toggleSectionVisibility("projects")}
+                resumeHeading={sectionTitles.projects}
+                onResumeHeadingChange={(v) => handleUpdateSectionTitle("projects", v)}
+                addLabel="Add project"
+                onAdd={() =>
+                  setProjectsList([
+                    ...projectsList,
+                    {
+                      id: `proj-${Date.now()}`,
+                      title: "Initiative Title",
+                      tagline: "Summary of outcome and key impact",
+                      technologies: "Tools / Methodologies used",
+                    },
+                  ])
+                }
+              >
+                {projectsList.length > 0 && (
+                  <ul className="mt-5 divide-y divide-border border-y border-border">
+                    {projectsList.map((proj, pIdx) => (
+                      <li key={proj.id} className="space-y-3 py-5">
+                        <EntryHeader
+                          label={`Project ${pIdx + 1}`}
+                          removeLabel={`Remove project ${pIdx + 1}`}
+                          onRemove={() => setProjectsList(projectsList.filter((p) => p.id !== proj.id))}
                         />
-                        <div className="sm:col-span-2 flex items-center gap-2">
-                          <Input
-                            value={cert.details}
-                            onChange={(e) => setCertificationsList(certificationsList.map((c) => c.id === cert.id ? { ...c, details: e.target.value } : c))}
-                            placeholder="Issuing Organization &amp; Topics"
-                            className="h-8 text-xs bg-background flex-1"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setCertificationsList(certificationsList.filter((c) => c.id !== cert.id))}
-                            className="text-muted-foreground hover:text-rose-500 p-1"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <Field id={`${proj.id}-title`} label="Name">
+                            <Input
+                              id={`${proj.id}-title`}
+                              value={proj.title}
+                              onChange={(e) => updateProject(proj.id, { title: e.target.value })}
+                              placeholder="e.g. Campus food drive"
+                            />
+                          </Field>
+                          <Field id={`${proj.id}-tech`} label="Tools or skills used">
+                            <Input
+                              id={`${proj.id}-tech`}
+                              value={proj.technologies}
+                              onChange={(e) => updateProject(proj.id, { technologies: e.target.value })}
+                              placeholder="e.g. Canva · Google Sheets"
+                            />
+                          </Field>
+                          <Field id={`${proj.id}-tagline`} label="What it was and what came of it" className="sm:col-span-2">
+                            <Input
+                              id={`${proj.id}-tagline`}
+                              value={proj.tagline}
+                              onChange={(e) => updateProject(proj.id, { tagline: e.target.value })}
+                              placeholder="One line on the outcome"
+                            />
+                          </Field>
                         </div>
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
-              </Card>
+              </EditorSection>
 
-              {/* Skills / Core Competencies */}
-              <Card className="border-border bg-card p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    <Code2 className="w-3.5 h-3.5 text-primary shrink-0" />
-                    <Input
-                      aria-label="Skills Section Title"
-                      value={sectionTitles.skills}
-                      onChange={(e) => handleUpdateSectionTitle("skills", e.target.value)}
-                      className="h-7 text-xs font-bold uppercase w-60 bg-background/50 border-border"
-                      title="Click to customize section title"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleSectionVisibility("skills")}
-                      className={cn(
-                        "flex items-center gap-1 text-[11px] px-2 py-1 rounded border transition-colors",
-                        sectionVisibility.skills
-                          ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5"
-                          : "border-muted text-muted-foreground hover:text-foreground"
-                      )}
-                      title="Toggle section visibility on PDF and preview"
-                    >
-                      {sectionVisibility.skills ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
-                      <span>{sectionVisibility.skills ? "Visible" : "Hidden"}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSkillsCategories([
-                          ...skillsCategories,
-                          { id: `skill-${Date.now()}`, category: "Category Name", skills: "Skill Item 1 · Skill Item 2 · Skill Item 3" },
-                        ])
-                      }
-                      className="text-primary hover:underline font-medium text-[11px]"
-                    >
-                      + Add Category
-                    </button>
-                  </div>
-                </div>
-
-                {!sectionVisibility.skills && (
-                  <p className="text-[11px] text-muted-foreground bg-muted/40 p-2 rounded italic">
-                    This section is hidden from the resume preview and PDF export. Click "Hidden" to show.
-                  </p>
-                )}
-
-                {sectionVisibility.skills && (
-                  <div className="space-y-2">
-                    {skillsCategories.map((sc) => (
-                      <div key={sc.id} className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-2 rounded-lg border border-border bg-muted/20 items-center">
-                        <Input
-                          value={sc.category}
-                          onChange={(e) => setSkillsCategories(skillsCategories.map((item) => item.id === sc.id ? { ...item, category: e.target.value } : item))}
-                          placeholder="Category (e.g. Core Competencies)"
-                          className="h-8 text-xs bg-background font-semibold"
+              {/* Certifications */}
+              <EditorSection
+                id="certifications"
+                title="Certifications"
+                visible={sectionVisibility.certifications}
+                onToggleVisible={() => toggleSectionVisibility("certifications")}
+                resumeHeading={sectionTitles.certifications}
+                onResumeHeadingChange={(v) => handleUpdateSectionTitle("certifications", v)}
+                addLabel="Add certification"
+                onAdd={() =>
+                  setCertificationsList([
+                    ...certificationsList,
+                    { id: `cert-${Date.now()}`, name: "Certification Name", details: "Issuing Body · Relevant Topics" },
+                  ])
+                }
+              >
+                {certificationsList.length > 0 && (
+                  <ul className="mt-5 divide-y divide-border border-y border-border">
+                    {certificationsList.map((cert, cIdx) => (
+                      <li key={cert.id} className="space-y-3 py-5">
+                        <EntryHeader
+                          label={`Certification ${cIdx + 1}`}
+                          removeLabel={`Remove certification ${cIdx + 1}`}
+                          onRemove={() => setCertificationsList(certificationsList.filter((c) => c.id !== cert.id))}
                         />
-                        <div className="sm:col-span-2 flex items-center gap-2">
-                          <Input
-                            value={sc.skills}
-                            onChange={(e) => setSkillsCategories(skillsCategories.map((item) => item.id === sc.id ? { ...item, skills: e.target.value } : item))}
-                            placeholder="Skill items separated by middle dots (·)"
-                            className="h-8 text-xs bg-background flex-1"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setSkillsCategories(skillsCategories.filter((item) => item.id !== sc.id))}
-                            className="text-muted-foreground hover:text-rose-500 p-1"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+                          <Field id={`${cert.id}-name`} label="Name">
+                            <Input
+                              id={`${cert.id}-name`}
+                              value={cert.name}
+                              onChange={(e) => updateCertification(cert.id, { name: e.target.value })}
+                              placeholder="e.g. Google Analytics"
+                            />
+                          </Field>
+                          <Field id={`${cert.id}-details`} label="Issued by, topics">
+                            <Input
+                              id={`${cert.id}-details`}
+                              value={cert.details}
+                              onChange={(e) => updateCertification(cert.id, { details: e.target.value })}
+                              placeholder="e.g. Google · Reporting, dashboards"
+                            />
+                          </Field>
                         </div>
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
-              </Card>
-            </div>
+              </EditorSection>
+
+              {/* Skills */}
+              <EditorSection
+                id="skills"
+                title="Skills"
+                description="Group your skills by type. Separate them with a middle dot (·)."
+                visible={sectionVisibility.skills}
+                onToggleVisible={() => toggleSectionVisibility("skills")}
+                resumeHeading={sectionTitles.skills}
+                onResumeHeadingChange={(v) => handleUpdateSectionTitle("skills", v)}
+                addLabel="Add skill group"
+                onAdd={() =>
+                  setSkillsCategories([
+                    ...skillsCategories,
+                    { id: `skill-${Date.now()}`, category: "Category Name", skills: "Skill Item 1 · Skill Item 2 · Skill Item 3" },
+                  ])
+                }
+              >
+                {skillsCategories.length > 0 && (
+                  <ul className="mt-5 divide-y divide-border border-y border-border">
+                    {skillsCategories.map((sc, sIdx) => (
+                      <li key={sc.id} className="space-y-3 py-5">
+                        <EntryHeader
+                          label={`Skill group ${sIdx + 1}`}
+                          removeLabel={`Remove skill group ${sIdx + 1}`}
+                          onRemove={() => setSkillsCategories(skillsCategories.filter((item) => item.id !== sc.id))}
+                        />
+                        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)]">
+                          <Field id={`${sc.id}-category`} label="Group name">
+                            <Input
+                              id={`${sc.id}-category`}
+                              value={sc.category}
+                              onChange={(e) => updateSkillCategory(sc.id, { category: e.target.value })}
+                              placeholder="e.g. Tools"
+                            />
+                          </Field>
+                          <Field id={`${sc.id}-skills`} label="Skills">
+                            <Input
+                              id={`${sc.id}-skills`}
+                              value={sc.skills}
+                              onChange={(e) => updateSkillCategory(sc.id, { skills: e.target.value })}
+                              placeholder="e.g. Canva · Copywriting · Excel"
+                            />
+                          </Field>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </EditorSection>
+            </>
           )}
 
-          {/* Tab 2: Diagnostics */}
-          {activeTab === "diagnostics" && (
-            <Card className="border-border bg-card p-5 space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-border">
-                <div>
-                  <h3 className="text-base font-bold text-foreground">ATS Machine Parseability Score</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">Strict single-column formatting audit for ATS machines.</p>
-                </div>
-                <div className="text-right">
-                  <span className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">100%</span>
-                  <p className="text-[10px] text-muted-foreground">Compliance Rating</p>
-                </div>
-              </div>
-
-              <div className="space-y-2.5 text-xs">
-                <div className="p-3 rounded-xl border border-border bg-muted/30 flex items-start gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-semibold text-foreground">Strict 1-Page Letter Layout Validated</p>
-                    <p className="text-muted-foreground text-[11px]">Proportional margins and balanced section spacing ensure zero multi-page spills.</p>
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-xl border border-border bg-muted/30 flex items-start gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-semibold text-foreground">100% Pure Black Color Palette</p>
-                    <p className="text-muted-foreground text-[11px]">Zero colored elements or light grays that degrade when parsed by enterprise OCR engines.</p>
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-xl border border-border bg-muted/30 flex items-start gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-semibold text-foreground">Customizable Semantic Section Rules</p>
-                    <p className="text-muted-foreground text-[11px]">Standard solid horizontal rules delineate each active section cleanly.</p>
-                  </div>
-                </div>
-              </div>
-            </Card>
-          )}
+          {editorPane === "diagnostics" && <FormatCheck checks={contentChecks} />}
         </div>
 
         {/* Right Panel: Reactive Live ATS Document Preview (6 Cols) */}
@@ -2566,12 +2266,12 @@ function ResumeStudioContent() {
             activeTab === "preview" ? "block" : "hidden lg:block"
           )}
         >
-          <div className="flex items-center justify-between pb-2 text-xs text-muted-foreground no-print">
-            <span className="font-semibold text-foreground flex items-center gap-1.5">
-              <Eye className="w-3.5 h-3.5 text-primary" />
-              <span>Standard ATS 1-Page Document Preview</span>
+          <div className="flex items-center justify-between pb-2 text-[13px] text-muted-foreground no-print">
+            <span className="flex items-center gap-1.5 font-bold text-foreground">
+              <Eye className="h-4 w-4" />
+              <span>Preview</span>
             </span>
-            <span className="text-[11px] font-mono">Pure Black • 8.5" × 11"</span>
+            <span>US Letter, black text</span>
           </div>
 
           {/* Printable Document Box */}
@@ -2706,7 +2406,7 @@ function ResumeStudioContent() {
 
 export default function ResumePage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-sm text-muted-foreground">Loading ATS Resume Studio...</div>}>
+    <Suspense fallback={<PageLoading label="Opening your resume…" />}>
       <ResumeStudioContent />
     </Suspense>
   );

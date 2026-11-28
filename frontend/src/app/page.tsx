@@ -1,255 +1,254 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  File01Icon as FileText,
-  FlashIcon as Zap,
-  ChartRadarIcon as Radar,
+  ArrowRight01Icon as ArrowRight,
   Add01Icon as Plus,
-  HelpCircleIcon as HelpCircle
+  Mail01Icon as Mail,
+  Mortarboard01Icon as GraduationCap,
+  Search01Icon as SearchIcon,
 } from "hugeicons-react";
-import { JobCaptureModal } from "@/components/jobs/JobCaptureModal";
-import { Badge } from "@/components/ui/badge";
-import { openCoverLetterStudio } from "@/lib/events";
-import {
-  Accordion,
-  AccordionItem,
-  AccordionTrigger,
-  AccordionContent
-} from "@/components/ui/accordion";
+import { DashboardOverview, FollowUp, Job, MatchBreakdown } from "@/types";
+import { getDashboardOverview, getFollowUps, getJobMatchAnalysis, getJobs } from "@/lib/api";
+import { openAddJob, openCoverLetterStudio } from "@/lib/events";
+import { parseServerDate } from "@/lib/dates";
+import { useOnboarding } from "@/context/OnboardingContext";
+import { SetupPack } from "@/components/home/SetupPack";
+import { MatchPack } from "@/components/home/MatchPack";
+import { Mascot } from "@/components/brand/Mascot";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
-export default function DashboardPage() {
-  const [isCaptureModalOpen, setIsCaptureModalOpen] = useState(false);
+interface Counts {
+  found: number;
+  applied: number;
+  interviewing: number;
+  offers: number;
+}
 
-  const faqs = [
-    {
-      id: "faq-1",
-      question: "What is the sakto ka Career Intelligence System?",
-      answer:
-        "sakto ka is an end-to-end, privacy-first career automation platform designed to assist every phase of your job search. It aggregates and normalizes verified job postings across major platforms, evaluates qualification fit and keyword gaps against your candidate profile, builds ATS-compliant single-column resumes, curates role-tailored cover letters, and generates technical STAR interview preparation drills. All operations run in-session with zero server-side data retention.",
-    },
-    {
-      id: "faq-2",
-      question: "How does the Curated Cover Letter Studio tailor letters to job postings?",
-      answer:
-        "The Cover Letter Studio synthesizes target role qualifications, mandatory skills, and company background with your verified candidate profile. You can curate a letter from an active pipeline opportunity or paste any external job posting link. You can customize the tone (Professional, High-Impact, Technical, Startup) and length (Concise, Standard, Detailed), then copy the result, download it as markdown/text, or attach it directly to your job application.",
-    },
-    {
-      id: "faq-3",
-      question: "What makes the ATS Resume Studio different from generic resume builders?",
-      answer:
-        "Many popular templates use multi-column layouts, tables, text frames, or complex icons that break Applicant Tracking System (ATS) parsers like Workday, Taleo, Greenhouse, and Lever. Our studio strictly generates single-column hierarchy resumes with standard headers, converts generic tasks into quantified XYZ achievement bullets, benchmarks keyword density against target job descriptions, and exports clean, selectable vector PDFs.",
-    },
-    {
-      id: "faq-4",
-      question: "Where does Discover Jobs source opportunities and how are links cleaned?",
-      answer:
-        "The discovery engine queries 5 major job boards: LinkedIn, Indeed, JobStreet, Kalibrr, and Google Jobs. Ingested links pass through an automated tracking stripper that removes tracking tokens, referral codes, and redirect wrappers (like utm_* parameters). The system also runs automated HTTP status validation to alert you if a job posting has expired or closed.",
-    },
-    {
-      id: "faq-5",
-      question: "How does the AI Interview Prep Coach help me prepare?",
-      answer:
-        "When you select a job for preparation, the coach generates targeted technical drills, system design scenarios, and behavioral questions specific to that role. It provides response frameworks using the STAR methodology (Situation, Task, Action, Result) alongside interview cheat sheets and role-specific question banks.",
-    },
-    {
-      id: "faq-6",
-      question: "What is the Zero Data Retention and Stateless Privacy Guarantee?",
-      answer:
-        "Privacy is central to sakto ka. Your uploaded resumes, parsed links, AI prompts, and generated drafts are processed entirely in-session and volatile memory. We never sell or persistently store candidate resumes, contact information, or application history on remote servers.",
-    },
-    {
-      id: "faq-7",
-      question: "Which AI model providers can I use, and does it work offline?",
-      answer:
-        "You can connect cloud AI providers including OpenRouter (featuring Nemotron 3 Ultra and 3.5 Lightning), Google Gemini, NVIDIA NIM, or Groq. If no API key is provided, the platform automatically utilizes our deterministic, zero-key offline heuristic engine so you can continue working without interruptions.",
-    },
-    {
-      id: "faq-8",
-      question: "How do I capture and evaluate a job from an external site?",
-      answer:
-        "Click the 'Capture Job URL' card in the header, paste any job link or raw description text, and choose your extraction provider. The platform extracts the job title, company, requirements, workplace type, and salary range, automatically evaluating the posting against your candidate profile to provide an instant match score and skill breakdown.",
-    },
-  ];
+function daysUntil(iso: string) {
+  const due = parseServerDate(iso) ?? new Date(iso);
+  const d = Math.round((new Date(due).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
+  if (d < 0) return `${-d} day${d === -1 ? "" : "s"} overdue`;
+  if (d === 0) return "due today";
+  if (d === 1) return "due tomorrow";
+  return `due in ${d} days`;
+}
+
+export default function HomePage() {
+  const { checklistHidden, loaded: onboardingLoaded, profile, jobsCount } = useOnboarding();
+  const [loading, setLoading] = useState(true);
+  const [overview, setOverview] = useState<DashboardOverview | null>(null);
+  const [counts, setCounts] = useState<Counts>({ found: 0, applied: 0, interviewing: 0, offers: 0 });
+  const [matches, setMatches] = useState<Job[]>([]);
+  const [breakdowns, setBreakdowns] = useState<Record<string, MatchBreakdown>>({});
+  const [followUp, setFollowUp] = useState<FollowUp | null>(null);
+  const [newToday, setNewToday] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [ov, jobs, fus] = await Promise.all([
+        getDashboardOverview().catch(() => null),
+        getJobs().catch(() => [] as Job[]),
+        getFollowUps(false).catch(() => [] as FollowUp[]),
+      ]);
+      if (cancelled) return;
+      setOverview(ov);
+      const dayAgo = Date.now() - 86400000;
+      setNewToday(jobs.filter((j) => (parseServerDate(j.created_at)?.getTime() ?? 0) > dayAgo).length);
+      setCounts({
+        found: jobs.length,
+        applied: ov?.active_applications ?? 0,
+        interviewing: ov?.interviews_scheduled ?? 0,
+        offers: ov?.offers_received ?? 0,
+      });
+      const ranked = jobs
+        .filter((j) => typeof j.match_score === "number" && j.recommendation !== "SKIP")
+        .sort((a, b) => (b.match_score ?? 0) - (a.match_score ?? 0))
+        .slice(0, 3);
+      setMatches(ranked);
+      const due = fus.filter((f) => !f.is_completed).sort((a, b) => +new Date(a.due_date) - +new Date(b.due_date));
+      setFollowUp(due[0] ?? null);
+      setLoading(false);
+
+      const results = await Promise.allSettled(ranked.map((j) => getJobMatchAnalysis(j.id)));
+      if (cancelled) return;
+      const map: Record<string, MatchBreakdown> = {};
+      results.forEach((r, i) => {
+        if (r.status === "fulfilled") map[ranked[i].id] = r.value.breakdown;
+      });
+      setBreakdowns(map);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [jobsCount]);
+
+  const first = profile?.full_name?.trim().split(" ")[0];
+  const showSetup = onboardingLoaded && !checklistHidden;
+  const role = profile?.target_roles?.[0];
+
+  const COUNT_CARDS = [
+    { key: "found", label: "Jobs found", value: counts.found, note: newToday ? `${newToday} new today` : counts.found ? "None new today" : "Run a search to start", href: "/jobs", tone: "paper-cala" },
+    { key: "applied", label: "Applied", value: counts.applied, note: overview?.follow_ups_due ? `${overview.follow_ups_due} need a follow-up` : "Active applications", href: "/jobs", tone: "paper-mango" },
+    { key: "interviewing", label: "Interviewing", value: counts.interviewing, note: counts.interviewing ? "Prep before each one" : "None scheduled yet", href: "/prep", tone: "paper-melon" },
+    { key: "offers", label: "Offers", value: counts.offers, note: counts.offers ? "Congratulations!" : "Keep going", href: "/jobs", tone: "paper-sea" },
+  ] as const;
 
   return (
-    <div className="space-y-8 sm:space-y-10 animate-in fade-in duration-200 pb-12">
-      {/* Header: Designed Typographic Hero with Feature Cards */}
-      <header className="relative space-y-5 pb-8 sm:pb-10 border-b border-border/60">
-        {/* Subtle Ambient Radial Glow (Not a card, zero borders/boxes) */}
-        <div
-          aria-hidden="true"
-          className="absolute -top-10 -left-10 -z-10 w-96 h-72 bg-primary/[0.04] rounded-full blur-3xl pointer-events-none"
-        />
-
-        <div className="space-y-3 max-w-4xl">
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-foreground leading-[1.15]">
-            sakto ka{" "}
-            <span className="bg-gradient-to-r from-primary via-primary/80 to-primary/60 bg-clip-text text-transparent">
-              Career Intelligence System
-            </span>
-          </h1>
-          <p className="text-sm sm:text-base md:text-lg text-muted-foreground/90 leading-relaxed max-w-3xl">
-            A private career automation platform designed to assist every phase of your job search: aggregating verified job postings across multiple platforms, evaluating qualification fit and keyword gaps against your candidate profile, generating ATS-compliant single-column resumes, curating role-tailored cover letters from active jobs or external job links, and simulating technical STAR interview preparation.
-          </p>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground/70 font-mono pt-1">
-            <span>100% In-Session Privacy</span>
-            <span className="text-border">•</span>
-            <span>Zero Server-Side Retention</span>
-            <span className="text-border">•</span>
-            <span>ATS Format Guaranteed</span>
-          </div>
-        </div>
-
-        {/* Quick Action Feature Cards: Same Design as Curate Cover Letter */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 pt-4 sm:pt-6">
-          {/* Card 1: Cover Letter Studio */}
-          <button
-            type="button"
-            onClick={() => openCoverLetterStudio({ tab: "link" })}
-            className="p-3.5 sm:p-4 rounded-xl border border-primary/20 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent hover:border-primary/45 hover:from-primary/15 hover:via-primary/8 transition-all cursor-pointer group text-left shadow-xs flex flex-col justify-between"
-          >
-            <div className="flex items-start gap-3">
-              <div className="p-2.5 rounded-xl bg-primary text-primary-foreground shadow-xs shrink-0 group-hover:scale-105 transition-transform">
-                <FileText className="w-5 h-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-sm sm:text-base font-bold text-foreground group-hover:text-primary transition-colors">
-                    Cover Letter Studio
-                  </h3>
-                  <Badge variant="outline" className="text-[10px] text-primary border-primary/30 font-medium py-0 px-1.5">
-                    Role &amp; Resume Tailored
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1 leading-relaxed line-clamp-2">
-                  Curate customized, ATS-aligned cover letters from active jobs or external links.
+    <div className="space-y-8 pb-10">
+      <div className="grid gap-6 xl:grid-cols-[1.35fr_1fr]">
+        {/* Hero pack: checklist while onboarding, otherwise today's focus */}
+        {showSetup ? (
+          <SetupPack />
+        ) : (
+          <section aria-labelledby="today-title" className="paper">
+            <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:p-8">
+              <Mascot state={matches.length ? "idle" : "scanning"} size={132} className="mx-auto sm:mx-0" />
+              <div className="min-w-0">
+                <h2 id="today-title" className="font-display text-[1.9rem] leading-tight text-foreground">
+                  {first ? `Hi, ${first}!` : "Hi there!"}{" "}
+                  {matches.length ? `${matches.length} good match${matches.length === 1 ? "" : "es"} waiting.` : "Let's find some jobs."}
+                </h2>
+                <p className="mt-2 max-w-prose text-[15px] text-muted-foreground">
+                  {matches.length
+                    ? "Start with the highest fit. Apply to fewer, better-matched jobs and tailor each one."
+                    : role
+                    ? `Run a search for ${role} and every result gets a fit score.`
+                    : "Run a search or paste a job link, and we'll score how well you fit."}
                 </p>
+                <div className="mt-5">
+                  {matches.length ? (
+                    <Button variant="next" size="lg" asChild>
+                      <Link href={`/jobs?job=${matches[0].id}`}>
+                        Open your best match <ArrowRight className="h-5 w-5" />
+                      </Link>
+                    </Button>
+                  ) : (
+                    <Button variant="next" size="lg" asChild>
+                      <Link href={`/searches?new=1${role ? `&role=${encodeURIComponent(role)}` : ""}`}>
+                        Find jobs <ArrowRight className="h-5 w-5" />
+                      </Link>
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
-          </button>
+          </section>
+        )}
 
-          {/* Card 2: ATS Resume Studio */}
-          <Link
-            href="/resume"
-            className="p-3.5 sm:p-4 rounded-xl border border-primary/20 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent hover:border-primary/45 hover:from-primary/15 hover:via-primary/8 transition-all cursor-pointer group text-left shadow-xs flex flex-col justify-between"
-          >
-            <div className="flex items-start gap-3">
-              <div className="p-2.5 rounded-xl bg-primary text-primary-foreground shadow-xs shrink-0 group-hover:scale-105 transition-transform">
-                <Zap className="w-5 h-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-sm sm:text-base font-bold text-foreground group-hover:text-primary transition-colors">
-                    ATS Resume Studio
-                  </h3>
-                  <Badge variant="outline" className="text-[10px] text-primary border-primary/30 font-medium py-0 px-1.5">
-                    90%+ ATS Score
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1 leading-relaxed line-clamp-2">
-                  Build single-column, keyword-optimized resumes engineered to pass ATS screeners.
-                </p>
-              </div>
-            </div>
-          </Link>
-
-          {/* Card 3: Discover Jobs */}
-          <Link
-            href="/searches"
-            className="p-3.5 sm:p-4 rounded-xl border border-primary/20 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent hover:border-primary/45 hover:from-primary/15 hover:via-primary/8 transition-all cursor-pointer group text-left shadow-xs flex flex-col justify-between"
-          >
-            <div className="flex items-start gap-3">
-              <div className="p-2.5 rounded-xl bg-primary text-primary-foreground shadow-xs shrink-0 group-hover:scale-105 transition-transform">
-                <Radar className="w-5 h-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-sm sm:text-base font-bold text-foreground group-hover:text-primary transition-colors">
-                    Discover Jobs
-                  </h3>
-                  <Badge variant="outline" className="text-[10px] text-primary border-primary/30 font-medium py-0 px-1.5">
-                    5 Live Boards
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1 leading-relaxed line-clamp-2">
-                  Aggregates verified postings across LinkedIn, Indeed, JobStreet, and Google Jobs.
-                </p>
-              </div>
-            </div>
-          </Link>
-
-          {/* Card 4: Capture Job URL */}
-          <button
-            type="button"
-            onClick={() => setIsCaptureModalOpen(true)}
-            className="p-3.5 sm:p-4 rounded-xl border border-primary/20 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent hover:border-primary/45 hover:from-primary/15 hover:via-primary/8 transition-all cursor-pointer group text-left shadow-xs flex flex-col justify-between"
-          >
-            <div className="flex items-start gap-3">
-              <div className="p-2.5 rounded-xl bg-primary text-primary-foreground shadow-xs shrink-0 group-hover:scale-105 transition-transform">
-                <Plus className="w-5 h-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-sm sm:text-base font-bold text-foreground group-hover:text-primary transition-colors">
-                    Capture Job URL
-                  </h3>
-                  <Badge variant="outline" className="text-[10px] text-primary border-primary/30 font-medium py-0 px-1.5">
-                    Instant Ingest
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1 leading-relaxed line-clamp-2">
-                  Paste any job link to auto-extract role requirements and evaluate skill match.
-                </p>
-              </div>
-            </div>
-          </button>
-        </div>
-
-        {/* Architectural Accent Anchor Line */}
-        <div
-          aria-hidden="true"
-          className="absolute -bottom-px left-0 h-[2px] w-24 sm:w-32 bg-primary rounded-full"
-        />
-      </header>
-
-      {/* Frequently Asked Questions: Accordion Section */}
-      <section className="space-y-5">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
-            <HelpCircle className="w-5 h-5 text-primary" />
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-              Frequently Asked Questions
-            </h2>
-          </div>
-          <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl leading-relaxed">
-            Everything you need to know about job discovery, ATS resume compliance, custom cover letter curation, and our stateless privacy architecture.
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-6 shadow-xs">
-          <Accordion type="single" defaultValue="faq-1">
-            {faqs.map((faq) => (
-              <AccordionItem key={faq.id} value={faq.id} className="border-border/60">
-                <AccordionTrigger className="text-base sm:text-[17px] py-4 sm:py-5 font-semibold text-foreground hover:text-primary transition-colors">
-                  {faq.question}
-                </AccordionTrigger>
-                <AccordionContent className="text-sm sm:text-[15px] text-muted-foreground leading-relaxed pb-5 pt-1">
-                  {faq.answer}
-                </AccordionContent>
-              </AccordionItem>
+        <aside className="flex flex-col gap-5" aria-label="Your pipeline">
+          <ul className="grid grid-cols-2 gap-3 sm:gap-4">
+            {COUNT_CARDS.map((c, i) => (
+              <li key={c.key}>
+                <Link
+                  href={c.href}
+                  className={cn("paper paper-lift group block h-full px-4 pb-4 pt-4", c.tone, ["cut-a", "cut-b", "cut-c", "cut-b"][i])}
+                >
+                  <span className="block text-sm font-bold text-muted-foreground">{c.label}</span>
+                  <span className={cn("mt-1 block font-display text-[2.4rem] leading-none text-foreground tabular", loading && "animate-pulse text-muted")}>
+                    {loading ? "0" : c.value}
+                  </span>
+                  <span className="mt-1.5 block text-[13px] font-semibold text-muted-foreground">{c.note}</span>
+                </Link>
+              </li>
             ))}
-          </Accordion>
-        </div>
-      </section>
+          </ul>
 
-      {/* Quick Job Capture Modal */}
-      <JobCaptureModal
-        isOpen={isCaptureModalOpen}
-        onClose={() => setIsCaptureModalOpen(false)}
-        onJobCreated={() => setIsCaptureModalOpen(false)}
-      />
+          {followUp ? (
+            <div className="paper paper-mango p-5 text-foreground">
+              <p className="text-[15px] leading-relaxed">
+                <span className="font-extrabold text-mango-ink dark:text-mango">Follow-up {daysUntil(followUp.due_date)}:</span>{" "}
+                {followUp.job_title ? `${followUp.job_title}${followUp.company_name ? ` at ${followUp.company_name}` : ""}` : "one of your applications"}.
+                A short, friendly check-in keeps you on their radar.
+              </p>
+              <Link href="/jobs" className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-foreground underline decoration-mango decoration-2 underline-offset-4">
+                Draft the email <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          ) : (
+            <div className="paper paper-cala p-5 text-[15px] leading-relaxed text-foreground">
+              <span className="font-extrabold text-cala-ink">Tip:</span> when you mark a job as applied, we remind you to follow up 5 business
+              days later. Most people never do, so it helps you stand out.
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-2" aria-label="Shortcuts">
+            <Button variant="outline" size="sm" onClick={() => openCoverLetterStudio({ tab: "link" })}>
+              <Mail className="h-4 w-4" /> Write a cover letter
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/prep">
+                <GraduationCap className="h-4 w-4" /> Practice an interview
+              </Link>
+            </Button>
+          </div>
+        </aside>
+      </div>
+
+      <section aria-labelledby="matches-title" className="space-y-4">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h2 id="matches-title" className="font-display text-2xl text-foreground">
+            Top matches
+          </h2>
+          <p className="text-sm text-muted-foreground">Your highest fit scores right now</p>
+          <Link href="/jobs" className="ml-auto inline-flex items-center gap-1 text-sm font-bold text-muted-foreground hover:text-foreground">
+            See all jobs <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+
+        {loading ? (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-busy="true">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="paper h-[214px] animate-pulse" />
+            ))}
+          </div>
+        ) : matches.length ? (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {matches.map((job) => (
+              <MatchPack key={job.id} job={job} breakdown={breakdowns[job.id]} />
+            ))}
+            {matches.length < 3 && (
+              <Link
+                href={`/searches?new=1${role ? `&role=${encodeURIComponent(role)}` : ""}`}
+                className="group flex items-center gap-4 rounded-pack border-2 border-dashed border-border p-5 transition-colors hover:border-foreground/30"
+              >
+                <Mascot state="scanning" size={72} />
+                <span className="min-w-0">
+                  <span className="block text-[17px] font-extrabold text-foreground group-hover:underline group-hover:decoration-mango group-hover:decoration-2 group-hover:underline-offset-4">
+                    Find more matches
+                  </span>
+                  <span className="mt-1 block text-[13px] font-semibold text-muted-foreground">
+                    Run a search and every job you find gets its own Fit Facts.
+                  </span>
+                </span>
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-4 rounded-pack border-2 border-dashed border-border px-6 py-10 text-center sm:flex-row sm:text-left">
+            <Mascot state="scanning" size={96} />
+            <div className="min-w-0 flex-1">
+              <p className="text-lg font-extrabold text-foreground">No scored jobs yet</p>
+              <p className="mt-1 text-[15px] text-muted-foreground">
+                Search the job boards, or paste a link to any job post. Each one gets a fit score and Fit Facts.
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button asChild>
+                <Link href="/searches?new=1">
+                  <SearchIcon className="h-4 w-4" /> Search jobs
+                </Link>
+              </Button>
+              <Button variant="outline" onClick={openAddJob}>
+                <Plus className="h-4 w-4" /> Add a job link
+              </Button>
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

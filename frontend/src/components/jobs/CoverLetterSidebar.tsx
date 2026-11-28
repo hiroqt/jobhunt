@@ -1,61 +1,83 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import { AiWorking, PROVIDER_LABELS } from "@/components/brand/AiWorking";
+import { Spinner } from "@/components/brand/Spinner";
+import { ProviderSelect } from "@/components/brand/ProviderSelect";
+import { VerdictChip } from "@/components/brand/VerdictChip";
+import { PageLoading } from "@/components/brand/PageLoading";
+import { EmptyState } from "@/components/brand/EmptyState";
 import {
-  File01Icon as FileText,
-  LinkSquare01Icon as ExternalLink,
+  Link01Icon as LinkIcon,
   Briefcase01Icon as Briefcase,
-  Loading03Icon as Loader2,
   Tick02Icon as Check,
-  Alert02Icon as AlertTriangle,
-  Building02Icon as Building2,
-  MapPinIcon as MapPin,
-  Globe02Icon as Globe,
-  FlashIcon as Zap,
-  AiChat01Icon as Bot,
-  BookmarkCheck01Icon as BookmarkCheck,
+  BookmarkAdd01Icon as BookmarkPlus,
   Cancel01Icon as X,
   ArrowRight01Icon as ArrowRight,
-  SlidersHorizontalIcon as Sliders,
-  CheckmarkCircle02Icon as CheckCircle2,
-  RefreshIcon as RefreshCw
+  ArrowDown01Icon as ChevronDown,
+  RotateLeft01Icon as RotateCcw,
 } from "hugeicons-react";
 import { Job } from "@/types";
-import { extractAndAnalyzeJob, getJobs, saveJob, createApplication } from "@/lib/api";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
+import { extractAndAnalyzeJob, getJobs, createApplication } from "@/lib/api";
+import { notifyWorkspaceChanged } from "@/lib/events";
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import { MatchScoreBadge } from "@/components/jobs/MatchScoreBadge";
 import { CoverLetterGenerator } from "@/components/jobs/CoverLetterGenerator";
-import { cn } from "@/lib/utils";
+import { SkillChips } from "@/components/jobs/capture/SkillChips";
+import { friendlyJobError, isNetworkError, rawErrorMessage } from "@/components/jobs/capture/friendlyError";
 
 interface CoverLetterSidebarProps {
   isOpen: boolean;
   onClose: () => void;
   initialJob?: Job | null;
   initialUrl?: string;
+  /** Which tab to open on when no job or link is passed. */
+  initialTab?: "link" | "job";
   onJobExtracted?: (job: Job) => void;
 }
+
+const ALERT = "rounded-xl bg-melon-soft px-4 py-3 text-sm font-semibold text-melon-ink";
+
+function jobMeta(job: Job) {
+  return [job.company, job.location || "Remote", job.workplace_type].filter(Boolean).join(" · ");
+}
+
+/** What the letter will be written for: the job, its score and verdict. */
+const JobStrip: React.FC<{ job: Job; children?: React.ReactNode }> = ({ job, children }) => (
+  <div className="paper rounded-pack p-4 sm:p-5">
+    <div className="flex items-start justify-between gap-4">
+      <div className="min-w-0">
+        <p className="break-words text-[17px] font-extrabold leading-snug text-foreground">{job.title}</p>
+        <p className="mt-1 break-words text-[13px] font-semibold text-muted-foreground">{jobMeta(job)}</p>
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-1.5">
+        <p className="font-display text-[2rem] leading-none text-foreground tabular">
+          {typeof job.match_score === "number" ? Math.round(job.match_score) : "–"}
+          <span className="ml-0.5 font-sans text-xs font-bold text-muted-foreground">/100</span>
+        </p>
+        <VerdictChip verdict={job.recommendation} size="sm" />
+      </div>
+    </div>
+    {children}
+  </div>
+);
 
 export const CoverLetterSidebar: React.FC<CoverLetterSidebarProps> = ({
   isOpen,
   onClose,
   initialJob,
   initialUrl = "",
+  initialTab,
   onJobExtracted,
 }) => {
-  // Tabs: "link" (curate from provided link) or "job" (curate from selected pipeline job)
+  // "link": write from a pasted job link; "job": write for a job already in the workspace
   const [activeTab, setActiveTab] = useState<"link" | "job">("link");
 
-  // Link Curate State
+  // From a job link
   const [url, setUrl] = useState(initialUrl);
   const [rawText, setRawText] = useState("");
   const [showRawText, setShowRawText] = useState(false);
@@ -65,26 +87,32 @@ export const CoverLetterSidebar: React.FC<CoverLetterSidebarProps> = ({
   const [extractedJob, setExtractedJob] = useState<Job | null>(null);
   const [savedToPipeline, setSavedToPipeline] = useState(false);
   const [savingPipeline, setSavingPipeline] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  // Active Job State
+  // From my jobs
   const [pipelineJobs, setPipelineJobs] = useState<Job[]>([]);
   const [selectedJob, setSelectedJob] = useState<Job | null>(initialJob || null);
   const [loadingPipeline, setLoadingPipeline] = useState(false);
 
   // Sync initial props whenever sidebar opens or props change
   useEffect(() => {
-    if (isOpen) {
-      if (initialJob) {
-        setSelectedJob(initialJob);
-        setActiveTab("job");
-      } else if (initialUrl) {
-        setUrl(initialUrl);
-        setActiveTab("link");
-      }
+    if (!isOpen) return;
+    // Every open starts from what the caller asked for; nothing from a
+    // previous job lingers.
+    if (initialJob) {
+      setSelectedJob(initialJob);
+      setActiveTab("job");
+    } else if (initialUrl) {
+      setSelectedJob(null);
+      setUrl(initialUrl);
+      setActiveTab("link");
+    } else {
+      setSelectedJob(null);
+      setActiveTab(initialTab ?? "link");
     }
-  }, [isOpen, initialJob, initialUrl]);
+  }, [isOpen, initialJob, initialUrl, initialTab]);
 
-  // Load pipeline jobs when sidebar opens for quick selection
+  // Load the workspace's jobs when the drawer opens
   useEffect(() => {
     if (isOpen) {
       setLoadingPipeline(true);
@@ -98,6 +126,7 @@ export const CoverLetterSidebar: React.FC<CoverLetterSidebarProps> = ({
         .catch(() => {})
         .finally(() => setLoadingPipeline(false));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
   const handleExtractAndCurate = async (e: React.FormEvent) => {
@@ -106,34 +135,30 @@ export const CoverLetterSidebar: React.FC<CoverLetterSidebarProps> = ({
     const cleanText = rawText.trim();
 
     if (!cleanUrl && !cleanText) {
-      setExtractError("Please provide a valid job URL or paste the job description text.");
+      setExtractError("Paste a link to the job post, or paste the job text.");
+      return;
+    }
+    if (cleanUrl && !/^https?:\/\//i.test(cleanUrl)) {
+      setExtractError("That doesn't look like a full job link. Copy the whole address, starting with https://");
       return;
     }
 
     setExtracting(true);
     setExtractError(null);
     setSavedToPipeline(false);
+    setSaveError(null);
 
     try {
-      const res = await extractAndAnalyzeJob(
-        cleanUrl || undefined,
-        cleanText || undefined,
-        selectedProvider
-      );
+      const res = await extractAndAnalyzeJob(cleanUrl || undefined, cleanText || undefined, selectedProvider);
       setExtractedJob(res);
+      notifyWorkspaceChanged();
       if (onJobExtracted) {
         onJobExtracted(res);
       }
-    } catch (err: any) {
-      const msg = err.message || "Failed to analyze job link";
-      setExtractError(msg);
-      if (
-        msg.toLowerCase().includes("login wall") ||
-        msg.toLowerCase().includes("paste the job description") ||
-        msg.toLowerCase().includes("bot challenge")
-      ) {
-        setShowRawText(true);
-      }
+    } catch (err) {
+      const friendly = friendlyJobError(err);
+      setExtractError(friendly.message);
+      if (friendly.suggestText) setShowRawText(true);
     } finally {
       setExtracting(false);
     }
@@ -142,366 +167,286 @@ export const CoverLetterSidebar: React.FC<CoverLetterSidebarProps> = ({
   const handleSaveExtractedToPipeline = async () => {
     if (!extractedJob) return;
     setSavingPipeline(true);
+    setSaveError(null);
     try {
       await createApplication({
         job_id: extractedJob.id,
-        status: "WISHLIST",
+        status: "SAVED",
         notes: `Extracted via Curated Cover Letter Studio from link. Match: ${extractedJob.match_score}%.`,
       });
       setSavedToPipeline(true);
-    } catch (err: any) {
-      alert(err.message || "Failed to save job to pipeline");
+      notifyWorkspaceChanged();
+    } catch (err) {
+      const raw = rawErrorMessage(err).toLowerCase();
+      if (raw.includes("already tracked")) {
+        setSavedToPipeline(true);
+      } else {
+        setSaveError(
+          isNetworkError(raw)
+            ? "We couldn't reach the server. Check your connection and try again."
+            : "We couldn't save this job. Try again in a moment."
+        );
+      }
     } finally {
       setSavingPipeline(false);
     }
   };
 
+  // Keep a job passed in from elsewhere selectable even if it isn't in the first page of results.
+  const jobOptions =
+    selectedJob && !pipelineJobs.some((j) => j.id === selectedJob.id) ? [selectedJob, ...pipelineJobs] : pipelineJobs;
+
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent
-        side="right"
-        className="w-full sm:max-w-xl md:max-w-2xl lg:max-w-3xl p-0 flex flex-col h-full bg-card"
-      >
-        {/* Top Header */}
-        <div className="p-4 sm:p-5 border-b border-border bg-card/95 backdrop-blur-xs shrink-0 space-y-3">
-          <div className="flex items-center justify-between pr-8">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-primary text-primary-foreground shadow-xs">
-                <FileText className="w-5 h-5" />
-              </div>
-              <div>
-                <SheetTitle className="text-base sm:text-lg font-bold">
-                  Curated Cover Letter Studio
-                </SheetTitle>
-                <SheetDescription className="text-xs text-muted-foreground">
-                  ATS-optimized cover letters tailored to job requirements and your resume.
-                </SheetDescription>
-              </div>
+      <SheetContent side="right" className="flex h-full w-full flex-col gap-0 bg-background p-0 sm:max-w-xl sm:p-0 md:max-w-2xl lg:max-w-2xl">
+        <Tabs
+          value={activeTab}
+          onValueChange={(v) => setActiveTab(v as "link" | "job")}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          {/* Header */}
+          <div className="shrink-0 border-b border-border bg-card px-5 pb-4 pt-6 sm:px-7">
+            <div className="pr-10">
+              <SheetTitle className="font-display text-2xl leading-tight text-foreground">Cover letters</SheetTitle>
+              <SheetDescription className="mt-1 text-[15px] leading-relaxed text-muted-foreground">
+                Write a cover letter for any job in about 20 seconds.
+              </SheetDescription>
             </div>
+            <TabsList className="mt-4 grid w-full grid-cols-2 sm:inline-grid sm:w-auto">
+              <TabsTrigger value="link" className="gap-2 px-3 sm:px-5">
+                <LinkIcon className="h-4 w-4" />
+                From a job link
+              </TabsTrigger>
+              <TabsTrigger value="job" className="gap-2 px-3 sm:px-5">
+                <Briefcase className="h-4 w-4" />
+                From my jobs
+              </TabsTrigger>
+            </TabsList>
           </div>
 
-          {/* Mode Tabs */}
-          <div className="flex items-center gap-1.5 p-1 bg-muted/60 rounded-xl border border-border/60">
-            <button
-              type="button"
-              onClick={() => setActiveTab("link")}
-              className={cn(
-                "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold transition-all",
-                activeTab === "link"
-                  ? "bg-card text-foreground shadow-xs border border-border/80"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <ExternalLink className="w-3.5 h-3.5 text-primary" />
-              <span>Curate with Link</span>
-              {extractedJob && (
-                <Badge variant="secondary" className="text-[10px] py-0 px-1 font-mono">
-                  Loaded
-                </Badge>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("job")}
-              className={cn(
-                "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold transition-all",
-                activeTab === "job"
-                  ? "bg-card text-foreground shadow-xs border border-border/80"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Briefcase className="w-3.5 h-3.5 text-primary" />
-              <span>Active Pipeline Job</span>
-              {selectedJob && (
-                <span className="text-[10px] text-muted-foreground truncate max-w-[100px] hidden sm:inline">
-                  ({selectedJob.company})
-                </span>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Scrollable Content Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
-          {activeTab === "link" ? (
-            /* TAB 1: CURATE WITH PROVIDED LINK */
-            <div className="space-y-5">
-              {/* URL Input Form */}
-              <form
-                onSubmit={handleExtractAndCurate}
-                className="p-4 rounded-xl border border-border bg-muted/20 space-y-3.5"
-              >
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                    <Globe className="w-4 h-4 text-primary" />
-                    <span>Job Posting Link</span>
-                  </label>
-                  <span className="text-[11px] text-muted-foreground">
-                    LinkedIn, Indeed, Google Jobs, Company Careers
-                  </span>
+          {/* Body */}
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {/* FROM A JOB LINK */}
+            <TabsContent value="link" className="mt-0 space-y-8 px-5 py-6 sm:px-7 sm:py-7">
+              {extracting ? (
+                <div className="paper rounded-pack px-5">
+                  <AiWorking
+                    variant="compact"
+                    mascot="scanning"
+                    title="Reading the job post"
+                    steps={["Opening the link", "Picking out the role and must-haves", "Scoring how well you fit"]}
+                    context={`Using ${PROVIDER_LABELS[selectedProvider] || selectedProvider}.`}
+                    stepMs={3000}
+                  />
                 </div>
-
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <div className="relative flex-1">
-                    <Input
-                      type="url"
-                      value={url}
-                      onChange={(e) => setUrl(e.target.value)}
-                      placeholder="https://www.linkedin.com/jobs/view/... or any job URL"
-                      className="h-10 text-xs sm:text-sm pl-3 pr-8 rounded-xl bg-background border-border focus-visible:ring-primary"
-                    />
-                    {url && (
-                      <button
-                        type="button"
-                        onClick={() => setUrl("")}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+              ) : extractedJob ? (
+                <div className="animate-rise space-y-8">
+                  <JobStrip job={extractedJob}>
+                    {extractedJob.matched_skills && extractedJob.matched_skills.length > 0 && (
+                      <div className="mt-4 space-y-1.5">
+                        <p className="text-[13px] font-bold text-muted-foreground">Skills you match</p>
+                        <SkillChips skills={extractedJob.matched_skills.slice(0, 6)} tone="have" label="Skills you match" />
+                      </div>
                     )}
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                      {savedToPipeline ? (
+                        <p role="status" className="inline-flex items-center gap-1.5 text-sm font-bold text-cala-ink">
+                          <Check className="h-4 w-4" strokeWidth={2.5} /> Saved to your jobs
+                        </p>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={savingPipeline}
+                          onClick={handleSaveExtractedToPipeline}
+                        >
+                          {savingPipeline ? <Spinner /> : <BookmarkPlus className="h-4 w-4" />}
+                          Save to my jobs
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setExtractedJob(null);
+                          setSaveError(null);
+                        }}
+                      >
+                        <RotateCcw className="h-4 w-4" /> Use a different job
+                      </Button>
+                    </div>
+                    {saveError && (
+                      <p role="alert" className={`mt-3 ${ALERT}`}>
+                        {saveError}
+                      </p>
+                    )}
+                  </JobStrip>
+
+                  <CoverLetterGenerator key={extractedJob.id} job={extractedJob} isModal={true} onClose={onClose} />
+                </div>
+              ) : (
+                <form onSubmit={handleExtractAndCurate} noValidate className="space-y-5">
+                  <div className="space-y-1.5">
+                    <label htmlFor="cl-job-url" className="block text-sm font-bold text-foreground">
+                      Job link
+                    </label>
+                    <div className="relative">
+                      <Input
+                        id="cl-job-url"
+                        type="url"
+                        inputMode="url"
+                        autoComplete="off"
+                        value={url}
+                        onChange={(e) => setUrl(e.target.value)}
+                        placeholder="https://www.linkedin.com/jobs/view/…"
+                        className="h-12 pr-11 text-[15px]"
+                      />
+                      {url && (
+                        <button
+                          type="button"
+                          onClick={() => setUrl("")}
+                          aria-label="Clear the link"
+                          className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-[13px] text-muted-foreground">
+                      We read the post and score your fit, then write the letter from your profile and resume.
+                    </p>
                   </div>
+
+                  {showRawText ? (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <label htmlFor="cl-job-text" className="text-sm font-bold text-foreground">
+                          Job text <span className="font-semibold text-muted-foreground">(optional with a link)</span>
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setShowRawText(false)}
+                          className="rounded-full px-2.5 py-1 text-[13px] font-bold text-muted-foreground hover:bg-accent hover:text-foreground"
+                        >
+                          Hide
+                        </button>
+                      </div>
+                      <Textarea
+                        id="cl-job-text"
+                        value={rawText}
+                        onChange={(e) => setRawText(e.target.value)}
+                        placeholder="Paste the duties and requirements here."
+                        rows={5}
+                        className="text-[15px]"
+                      />
+                      <p className="text-[13px] text-muted-foreground">
+                        Use this when the page needs a login. If you add a link too, we keep it with the job.
+                      </p>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowRawText(true)}
+                      className="text-left text-sm font-bold text-foreground underline decoration-mango decoration-2 underline-offset-4"
+                    >
+                      No link, or the page needs a login? Paste the job text
+                    </button>
+                  )}
+
+                  <ProviderSelect
+                    id="cl-extract-provider"
+                    value={selectedProvider}
+                    onChange={setSelectedProvider}
+                    label="AI engine for reading the job"
+                    className="max-w-md"
+                  />
+
+                  {extractError && (
+                    <p role="alert" className={ALERT}>
+                      {extractError}
+                    </p>
+                  )}
 
                   <Button
                     type="submit"
-                    disabled={extracting || (!url.trim() && !rawText.trim())}
-                    className="h-10 px-4 font-semibold text-xs sm:text-sm gap-2 bg-primary text-primary-foreground hover:bg-primary/90 shrink-0 rounded-xl shadow-xs"
+                    variant="next"
+                    size="lg"
+                    disabled={!url.trim() && !rawText.trim()}
+                    className="w-full sm:w-auto"
                   >
-                    {extracting ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Extracting...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Zap className="w-4 h-4" />
-                        <span>Extract &amp; Curate</span>
-                      </>
-                    )}
+                    Read this job <ArrowRight className="h-5 w-5" />
                   </Button>
-                </div>
+                </form>
+              )}
+            </TabsContent>
 
-                {/* Optional Raw Description Toggle */}
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setShowRawText((prev) => !prev)}
-                    className="text-[11px] font-medium text-primary hover:underline flex items-center gap-1"
-                  >
-                    <span>{showRawText ? "Hide text paste" : "+ Or paste Job Description text directly"}</span>
-                  </button>
-
-                  {showRawText && (
-                    <div className="mt-2 space-y-1.5 animate-in fade-in duration-150">
-                      <Textarea
-                        value={rawText}
-                        onChange={(e) => setRawText(e.target.value)}
-                        placeholder="Paste the raw job description, role overview, or qualification requirements here..."
-                        rows={4}
-                        className="text-xs rounded-xl bg-background border-border resize-y"
-                      />
-                      <p className="text-[10px] text-muted-foreground">
-                        Useful if the job link is behind a login wall, private portal, or anti-bot challenge.
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Engine Selector */}
-                <div className="flex items-center justify-between pt-2 border-t border-border/50 text-[11px] text-muted-foreground">
-                  <span className="flex items-center gap-1">
-                    <Bot className="w-3.5 h-3.5 text-primary" />
-                    <span>Extraction Engine:</span>
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedProvider("openrouter")}
-                      className={cn(
-                        "px-2 py-0.5 rounded text-[10px] font-medium transition-colors",
-                        selectedProvider === "openrouter"
-                          ? "bg-primary/15 text-primary font-semibold"
-                          : "hover:bg-muted text-muted-foreground"
-                      )}
-                    >
-                      Cloud AI
-                    </button>
-                    <span>•</span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedProvider("fallback")}
-                      className={cn(
-                        "px-2 py-0.5 rounded text-[10px] font-medium transition-colors",
-                        selectedProvider === "fallback"
-                          ? "bg-primary/15 text-primary font-semibold"
-                          : "hover:bg-muted text-muted-foreground"
-                      )}
-                    >
-                      Zero-Key Fallback
-                    </button>
-                  </div>
-                </div>
-
-                {/* Error Banner */}
-                {extractError && (
-                  <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-start gap-2 animate-in fade-in">
-                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <div className="space-y-1">
-                      <p className="font-semibold">Extraction Notice</p>
-                      <p className="text-[11px] text-destructive/90">{extractError}</p>
-                    </div>
-                  </div>
-                )}
-              </form>
-
-              {/* Extracted Job Card & Cover Letter Generator */}
-              {extractedJob ? (
-                <div className="space-y-4 animate-in fade-in duration-200">
-                  {/* Extracted Role Summary Header */}
-                  <div className="p-4 rounded-xl border border-primary/25 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-base font-bold text-foreground">
-                            {extractedJob.title}
-                          </h3>
-                          <Badge variant="outline" className="text-[10px] text-primary border-primary/30 font-medium">
-                            Extracted from Link
-                          </Badge>
-                          {savedToPipeline ? (
-                            <Badge variant="secondary" className="text-[10px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 gap-1">
-                              <Check className="w-3 h-3" />
-                              Added to Pipeline
-                            </Badge>
-                          ) : (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={savingPipeline}
-                              onClick={handleSaveExtractedToPipeline}
-                              className="h-6 px-2 text-[10px] font-semibold gap-1 text-primary border-primary/30 hover:bg-primary/10"
-                            >
-                              {savingPipeline ? (
-                                <Loader2 className="w-3 h-3 animate-spin" />
-                              ) : (
-                                <BookmarkCheck className="w-3 h-3" />
-                              )}
-                              <span>Save Job to Pipeline</span>
-                            </Button>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground mt-1">
-                          <span className="font-semibold text-foreground flex items-center gap-1">
-                            <Building2 className="w-3.5 h-3.5 text-muted-foreground" />
-                            {extractedJob.company}
-                          </span>
-                          <span>•</span>
-                          <span className="flex items-center gap-1">
-                            <MapPin className="w-3.5 h-3.5 text-muted-foreground" />
-                            {extractedJob.location || "Remote"} ({extractedJob.workplace_type})
-                          </span>
-                        </div>
-                      </div>
-
-                      <MatchScoreBadge
-                        score={extractedJob.match_score}
-                        recommendation={extractedJob.recommendation}
-                        size="sm"
-                      />
-                    </div>
-
-                    {/* Matched Skills Chips */}
-                    {extractedJob.matched_skills && extractedJob.matched_skills.length > 0 && (
-                      <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-border/40">
-                        <span className="text-[11px] font-medium text-muted-foreground mr-1">
-                          Key Overlaps:
-                        </span>
-                        {extractedJob.matched_skills.slice(0, 6).map((skill, idx) => (
-                          <span
-                            key={idx}
-                            className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
-                          >
-                            <Check className="w-2.5 h-2.5" />
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Curation Module */}
-                  <CoverLetterGenerator
-                    job={extractedJob}
-                    isModal={true}
-                    onClose={onClose}
-                  />
-                </div>
+            {/* FROM MY JOBS */}
+            <TabsContent value="job" className="mt-0 space-y-8 px-5 py-6 sm:px-7 sm:py-7">
+              {loadingPipeline && jobOptions.length === 0 ? (
+                <PageLoading label="Loading your jobs…" />
+              ) : jobOptions.length === 0 ? (
+                <EmptyState
+                  title="No jobs in your workspace yet"
+                  mascot="scanning"
+                  compact
+                  actions={
+                    <>
+                      <Button variant="outline" onClick={() => setActiveTab("link")}>
+                        <LinkIcon className="h-4 w-4" /> Use a job link
+                      </Button>
+                      <Button asChild>
+                        <Link href="/searches" onClick={onClose}>
+                          Search jobs
+                        </Link>
+                      </Button>
+                    </>
+                  }
+                >
+                  Paste a job link instead, or run a search. Every job you add shows up here.
+                </EmptyState>
               ) : (
-                /* Empty Prompt State */
-                <div className="p-8 text-center rounded-2xl border border-dashed border-border/80 bg-muted/10 space-y-3">
-                  <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto shadow-xs">
-                    <ExternalLink className="w-6 h-6" />
-                  </div>
-                  <div className="max-w-md mx-auto space-y-1">
-                    <h4 className="text-sm font-bold text-foreground">
-                      Curate from Any External Job Link
-                    </h4>
-                    <p className="text-xs text-muted-foreground">
-                      Paste a URL from LinkedIn, Indeed, JobStreet, or any company career page.
-                      Our engine extracts the requirements and crafts an ATS-aligned cover letter highlighting your matched skills.
+                <>
+                  <div className="space-y-1.5">
+                    <label htmlFor="cl-pick-job" className="block text-sm font-bold text-foreground">
+                      Pick a job
+                    </label>
+                    <div className="relative">
+                      <select
+                        id="cl-pick-job"
+                        value={selectedJob?.id || ""}
+                        onChange={(e) => {
+                          const found = jobOptions.find((j) => j.id === e.target.value);
+                          if (found) setSelectedJob(found);
+                        }}
+                        className="h-12 w-full cursor-pointer appearance-none truncate rounded-xl border-1.5 border-input bg-card pl-3.5 pr-10 text-[15px] font-semibold text-foreground transition-colors hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {jobOptions.map((j) => (
+                          <option key={j.id} value={j.id}>
+                            {j.title} at {j.company}
+                            {typeof j.match_score === "number" ? ` · ${Math.round(j.match_score)} fit` : ""}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    </div>
+                    <p className="text-[13px] text-muted-foreground tabular">
+                      {jobOptions.length} job{jobOptions.length === 1 ? "" : "s"} in your workspace
                     </p>
                   </div>
-                </div>
-              )}
-            </div>
-          ) : (
-            /* TAB 2: CURATE ACTIVE PIPELINE JOB */
-            <div className="space-y-4">
-              {/* Job Selector Dropdown */}
-              <div className="p-3.5 rounded-xl border border-border bg-muted/20 space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                    <Briefcase className="w-4 h-4 text-primary" />
-                    <span>Select Pipeline Job</span>
-                  </label>
-                  <span className="text-[11px] text-muted-foreground font-mono">
-                    {pipelineJobs.length} Available
-                  </span>
-                </div>
 
-                <div className="relative">
-                  <select
-                    value={selectedJob?.id || ""}
-                    onChange={(e) => {
-                      const found = pipelineJobs.find((j) => j.id === e.target.value);
-                      if (found) setSelectedJob(found);
-                    }}
-                    className="w-full h-10 px-3 text-xs sm:text-sm rounded-xl bg-background border border-border text-foreground font-medium focus:outline-none focus:ring-2 focus:ring-primary appearance-none cursor-pointer"
-                  >
-                    {pipelineJobs.map((j) => (
-                      <option key={j.id} value={j.id}>
-                        {j.company} — {j.title} ({j.match_score}% Match)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {selectedJob ? (
-                <CoverLetterGenerator
-                  job={selectedJob}
-                  isModal={true}
-                  onClose={onClose}
-                />
-              ) : (
-                <div className="p-8 text-center rounded-2xl border border-dashed border-border text-xs text-muted-foreground">
-                  No active job selected. Pick a job from above or switch to "Curate with Link".
-                </div>
+                  {selectedJob && (
+                    <>
+                      <JobStrip job={selectedJob} />
+                      <CoverLetterGenerator key={selectedJob.id} job={selectedJob} isModal={true} onClose={onClose} />
+                    </>
+                  )}
+                </>
               )}
-            </div>
-          )}
-        </div>
+            </TabsContent>
+          </div>
+        </Tabs>
       </SheetContent>
     </Sheet>
   );

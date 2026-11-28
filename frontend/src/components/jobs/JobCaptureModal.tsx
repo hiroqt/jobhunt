@@ -1,21 +1,19 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import Link from "next/link";
 import {
   Link01Icon as LinkIcon,
   File01Icon as FileText,
-  CheckmarkCircle02Icon as CheckCircle2,
-  Alert02Icon as AlertTriangle,
+  ArrowRight01Icon as ArrowRight,
   RotateLeft01Icon as RotateCcw,
-  Loading03Icon as Loader2,
   BookmarkAdd01Icon as BookmarkPlus,
   Tick02Icon as Check,
   InformationCircleIcon as Info,
-  ArrowDown01Icon as ChevronDown,
-  ArrowUp01Icon as ChevronUp
 } from "hugeicons-react";
-import { extractAndAnalyzeJob, createApplication } from "@/lib/api";
-import { Job, ApplicationStage } from "@/types";
+import { extractAndAnalyzeJob, createApplication, getJobMatchAnalysis } from "@/lib/api";
+import { markChecklistStep, notifyWorkspaceChanged } from "@/lib/events";
+import { Job, ApplicationStage, MatchBreakdown } from "@/types";
 import {
   Dialog,
   DialogContent,
@@ -27,10 +25,13 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { MatchScoreBadge } from "@/components/jobs/MatchScoreBadge";
 import { JobQualifyingLoader } from "@/components/jobs/JobQualifyingLoader";
-import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { SkillChips } from "@/components/jobs/capture/SkillChips";
+import { friendlyJobError, isNetworkError, rawErrorMessage } from "@/components/jobs/capture/friendlyError";
+import { Spinner } from "@/components/brand/Spinner";
+import { ProviderSelect } from "@/components/brand/ProviderSelect";
+import { FitFacts } from "@/components/brand/FitFacts";
+import { VerdictChip } from "@/components/brand/VerdictChip";
 import { formatSalaryRange } from "@/lib/utils";
 
 interface JobCaptureModalProps {
@@ -38,6 +39,10 @@ interface JobCaptureModalProps {
   onClose: () => void;
   onJobCreated?: (job: Job) => void;
 }
+
+const FB_PATTERN = /(?:facebook\.com|fb\.watch|fb\.me)/i;
+
+const ALERT = "rounded-xl bg-melon-soft px-4 py-3 text-sm font-semibold text-melon-ink";
 
 export const JobCaptureModal: React.FC<JobCaptureModalProps> = ({
   isOpen,
@@ -51,49 +56,70 @@ export const JobCaptureModal: React.FC<JobCaptureModalProps> = ({
   const [selectedProvider, setSelectedProvider] = useState("openrouter");
   const [loading, setLoading] = useState(false);
   const [extractedJob, setExtractedJob] = useState<Job | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [breakdown, setBreakdown] = useState<MatchBreakdown | null>(null);
+  const [error, setError] = useState<{ message: string; suggestText: boolean } | null>(null);
   const [addedToPipeline, setAddedToPipeline] = useState(false);
   const [savingStatus, setSavingStatus] = useState<ApplicationStage | null>(null);
   const [savedStage, setSavedStage] = useState<ApplicationStage | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  // Ignore answers that arrive after the window was closed or reset.
+  const requestId = useRef(0);
 
-  const isFacebookUrl = Boolean(url && /(?:facebook\.com|fb\.watch|fb\.me)/i.test(url));
+  const isFacebookUrl = Boolean(url && FB_PATTERN.test(url));
 
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanUrl = url.trim() || undefined;
+    const cleanText = rawText.trim() || undefined;
+
+    if (tab === "url" && !cleanUrl) {
+      setError({ message: "Paste a link to the job post first.", suggestText: false });
+      return;
+    }
+    if (tab === "url" && cleanUrl && !/^https?:\/\//i.test(cleanUrl)) {
+      setError({ message: "That doesn't look like a full job link. Copy the whole address, starting with https://", suggestText: false });
+      return;
+    }
+    if (tab === "text" && !cleanText) {
+      setError({ message: "Paste the text of the job post first.", suggestText: false });
+      return;
+    }
+
+    const id = ++requestId.current;
     setLoading(true);
     setError(null);
     setExtractedJob(null);
+    setBreakdown(null);
     setAddedToPipeline(false);
+    setSavedStage(null);
+    setSaveError(null);
 
     try {
-      const cleanUrl = url.trim() || undefined;
-      const cleanText = rawText.trim() || undefined;
-
-      if (tab === "url" && !cleanUrl) throw new Error("Please enter a valid job URL");
-      if (tab === "text" && !cleanText && !cleanUrl) throw new Error("Please paste the job description text");
-
       const res = await extractAndAnalyzeJob(cleanUrl, cleanText, selectedProvider);
+      if (id !== requestId.current) return;
       setExtractedJob(res);
+      markChecklistStep("fit");
       if (onJobCreated) onJobCreated(res);
-    } catch (err: any) {
-      const msg = err.message || "Failed to analyze job posting";
-      setError(msg);
-      // If error indicates login wall or Facebook auth, expand the text input automatically
-      if (
-        msg.toLowerCase().includes("facebook") ||
-        msg.toLowerCase().includes("login wall") ||
-        msg.toLowerCase().includes("paste the job description")
-      ) {
-        setShowOptionalText(true);
-      }
+      getJobMatchAnalysis(res.id)
+        .then((m) => {
+          if (id === requestId.current) setBreakdown(m.breakdown);
+        })
+        .catch(() => {});
+    } catch (err) {
+      if (id !== requestId.current) return;
+      const friendly = friendlyJobError(err);
+      setError(friendly);
+      // A login wall or a Facebook post: open the text box so it can be pasted right away.
+      if (tab === "url" && friendly.suggestText) setShowOptionalText(true);
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   };
 
   const handleAddToPipeline = async (status: ApplicationStage) => {
     if (!extractedJob) return;
     setSavingStatus(status);
+    setSaveError(null);
     try {
       await createApplication({
         job_id: extractedJob.id,
@@ -102,123 +128,145 @@ export const JobCaptureModal: React.FC<JobCaptureModalProps> = ({
       });
       setAddedToPipeline(true);
       setSavedStage(status);
-    } catch (err: any) {
-      alert(err.message || "Failed to add application to pipeline");
+      notifyWorkspaceChanged();
+    } catch (err) {
+      const raw = rawErrorMessage(err).toLowerCase();
+      setSaveError(
+        raw.includes("already tracked")
+          ? "This job is already in your list. Open Jobs to change its stage."
+          : isNetworkError(raw)
+          ? "We couldn't reach the server. Check your connection and try again."
+          : "We couldn't save this job. Try again in a moment."
+      );
     } finally {
       setSavingStatus(null);
     }
   };
 
-  const resetAndClose = () => {
+  const clearAll = () => {
+    requestId.current++;
     setUrl("");
     setRawText("");
     setShowOptionalText(false);
     setExtractedJob(null);
+    setBreakdown(null);
     setError(null);
     setAddedToPipeline(false);
+    setSavedStage(null);
+    setSaveError(null);
+    setLoading(false);
+  };
+
+  const resetAndClose = () => {
+    clearAll();
     onClose();
   };
 
+  const switchToText = () => {
+    setTab("text");
+    setError(null);
+  };
+
+  const job = extractedJob;
+  const meta = job ? [job.company, job.location || "Remote", job.workplace_type].filter(Boolean).join(" · ") : "";
+  const salary = job ? formatSalaryRange(job.salary_min, job.salary_max, job.currency) : "";
+
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && resetAndClose()}>
-      <DialogContent className="max-w-2xl w-full p-0 gap-0 border-border bg-card shadow-2xl overflow-hidden rounded-2xl">
+      <DialogContent className="max-w-2xl gap-0 p-0 sm:p-0">
         {/* Header */}
-        <DialogHeader className="p-6 border-b border-border bg-card">
-          <DialogTitle className="text-xl font-bold text-foreground">
-            {loading ? "Qualifying Job Posting" : "Capture & Qualify Job Posting"}
+        <DialogHeader className={loading ? "sr-only" : "space-y-1.5 px-5 pb-1 pr-14 pt-6 sm:px-7 sm:pr-16 sm:pt-7"}>
+          <DialogTitle className="font-display text-2xl leading-tight text-foreground">
+            {loading ? "Checking how well you fit" : extractedJob ? "Here's how you fit" : "Add a job"}
           </DialogTitle>
-          <DialogDescription className="text-sm text-muted-foreground mt-1">
-            {loading
-              ? "Running multi-stage AI qualification and candidate skill fit analysis"
-              : "Extract requirements and evaluate fit against your skill profile"}
+          <DialogDescription className="text-[15px] leading-relaxed text-muted-foreground">
+            {extractedJob
+              ? "Save it to your list, or mark it as applied."
+              : "Paste a link or the text of any job post. We'll read it and score how well you fit."}
           </DialogDescription>
         </DialogHeader>
 
-        {/* Content Body */}
-        <div className="p-6">
+        {/* Body */}
+        <div className="min-w-0 px-5 pb-6 pt-5 sm:px-7 sm:pb-7">
           {loading ? (
             <JobQualifyingLoader
               url={url.trim() || undefined}
               rawText={rawText.trim() || undefined}
               provider={selectedProvider}
             />
-          ) : !extractedJob ? (
-            <form onSubmit={handleAnalyze} className="space-y-5">
+          ) : !job ? (
+            <form onSubmit={handleAnalyze} noValidate className="space-y-5">
               <Tabs
                 value={tab}
-                onValueChange={(v) => setTab(v as "url" | "text")}
+                onValueChange={(v) => {
+                  setTab(v as "url" | "text");
+                  setError(null);
+                }}
                 className="w-full"
               >
-                <TabsList className="grid w-full grid-cols-2">
-                  <TabsTrigger value="url" className="flex items-center gap-2 text-sm">
-                    <LinkIcon className="w-4 h-4" />
-                    Paste Job URL
+                <TabsList className="grid w-full grid-cols-2 sm:inline-grid sm:w-auto">
+                  <TabsTrigger value="url" className="gap-2 px-3 sm:px-5">
+                    <LinkIcon className="h-4 w-4" />
+                    Paste a link
                   </TabsTrigger>
-                  <TabsTrigger value="text" className="flex items-center gap-2 text-sm">
-                    <FileText className="w-4 h-4" />
-                    Paste Raw Text
+                  <TabsTrigger value="text" className="gap-2 px-3 sm:px-5">
+                    <FileText className="h-4 w-4" />
+                    Paste the text
                   </TabsTrigger>
                 </TabsList>
 
-                {/* URL TAB */}
-                <TabsContent value="url" className="space-y-3 mt-4">
-                  <div>
-                    <label htmlFor="job-url-input" className="block text-sm font-medium text-foreground">
-                      Job Posting URL
+                {/* Link */}
+                <TabsContent value="url" className="mt-5 space-y-4">
+                  <div className="space-y-1.5">
+                    <label htmlFor="job-url-input" className="block text-sm font-bold text-foreground">
+                      Job link
                     </label>
                     <Input
                       id="job-url-input"
                       type="url"
-                      required
+                      inputMode="url"
+                      autoComplete="off"
                       value={url}
                       onChange={(e) => {
                         const val = e.target.value;
                         setUrl(val);
-                        if (/(?:facebook\.com|fb\.watch|fb\.me)/i.test(val)) {
-                          setShowOptionalText(true);
-                        }
+                        if (FB_PATTERN.test(val)) setShowOptionalText(true);
                       }}
-                      placeholder="https://www.linkedin.com/jobs/view/... or https://www.facebook.com/..."
-                      className="h-10 text-sm bg-background border-border mt-1"
+                      placeholder="https://www.linkedin.com/jobs/view/…"
+                      className="h-12 text-[15px]"
                     />
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Tracking parameters (fbclid, mibextid, utm) are automatically stripped.
+                    <p className="text-[13px] text-muted-foreground">
+                      Any job board, company page or Facebook post. We remove tracking codes like utm and fbclid.
                     </p>
                   </div>
 
-                  {/* Facebook assistance badge */}
                   {isFacebookUrl && (
-                    <div className="rounded-xl border border-blue-500/20 bg-blue-500/10 p-3 text-xs text-blue-300 space-y-1">
-                      <div className="flex items-center gap-1.5 font-semibold text-blue-400">
-                        <Info className="w-3.5 h-3.5" />
-                        <span>Facebook Link Detected</span>
-                      </div>
-                      <p>
-                        Public Facebook posts are fetched automatically. For posts in private groups or requiring login, paste the post text below so AI can score qualifications while linking to your Facebook post.
-                      </p>
-                    </div>
+                    <p className="flex gap-2.5 rounded-xl bg-secondary px-4 py-3 text-sm leading-relaxed text-foreground">
+                      <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>
+                        Public Facebook posts usually open fine. If the post is in a private group or needs a login, paste
+                        its text below too.
+                      </span>
+                    </p>
                   )}
 
-                  {/* Optional Textarea on URL tab */}
-                  {(isFacebookUrl || showOptionalText || rawText) ? (
-                    <div className="space-y-1.5 pt-1">
-                      <div className="flex items-center justify-between">
-                        <label htmlFor="job-url-raw-input" className="text-xs font-semibold text-foreground flex items-center gap-1">
-                          <span>Job Description & Requirements</span>
-                          <span className="text-muted-foreground font-normal">
-                            {isFacebookUrl ? "(Recommended for Facebook)" : "(Optional fallback)"}
+                  {isFacebookUrl || showOptionalText || rawText ? (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <label htmlFor="job-url-raw-input" className="text-sm font-bold text-foreground">
+                          Job text{" "}
+                          <span className="font-semibold text-muted-foreground">
+                            {isFacebookUrl ? "(best for Facebook posts)" : "(optional)"}
                           </span>
                         </label>
                         {!isFacebookUrl && !rawText && (
-                          <Button
+                          <button
                             type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 text-xs text-muted-foreground hover:text-foreground"
                             onClick={() => setShowOptionalText(false)}
+                            className="rounded-full px-2.5 py-1 text-[13px] font-bold text-muted-foreground hover:bg-accent hover:text-foreground"
                           >
                             Hide
-                          </Button>
+                          </button>
                         )}
                       </div>
                       <Textarea
@@ -226,262 +274,196 @@ export const JobCaptureModal: React.FC<JobCaptureModalProps> = ({
                         rows={4}
                         value={rawText}
                         onChange={(e) => setRawText(e.target.value)}
-                        placeholder="Paste the post text or job responsibilities and qualifications here..."
-                        className="text-xs font-mono bg-background border-border"
+                        placeholder="Paste the duties and requirements here."
+                        className="text-[15px]"
                       />
+                      <p className="text-[13px] text-muted-foreground">We score this text and keep the link with the job.</p>
                     </div>
                   ) : (
-                    <Button
+                    <button
                       type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="text-xs text-muted-foreground hover:text-foreground h-7 p-0 flex items-center gap-1"
                       onClick={() => setShowOptionalText(true)}
+                      className="text-left text-sm font-bold text-foreground underline decoration-mango decoration-2 underline-offset-4"
                     >
-                      <ChevronDown className="w-3.5 h-3.5" />
-                      Add job description text manually (for login-walled or private posts)
-                    </Button>
+                      Page needs a login? Add the job text too
+                    </button>
                   )}
                 </TabsContent>
 
-                {/* TEXT TAB */}
-                <TabsContent value="text" className="space-y-3 mt-4">
-                  <div>
-                    <label htmlFor="job-raw-input" className="block text-sm font-medium text-foreground">
-                      Job Description & Requirements Text
+                {/* Text */}
+                <TabsContent value="text" className="mt-5 space-y-4">
+                  <div className="space-y-1.5">
+                    <label htmlFor="job-raw-input" className="block text-sm font-bold text-foreground">
+                      Job text
                     </label>
                     <Textarea
                       id="job-raw-input"
-                      required
-                      rows={5}
+                      rows={7}
                       value={rawText}
                       onChange={(e) => {
                         const val = e.target.value;
                         setRawText(val);
-                        // If user accidentally pasted a standalone URL into the text tab
+                        // A lone link pasted here belongs in the link field.
                         if (val.trim().startsWith("http") && !val.includes("\n") && !url) {
                           setUrl(val.trim());
                         }
                       }}
-                      placeholder="Paste the full job posting text including responsibilities and qualifications..."
-                      className="text-sm font-mono bg-background border-border mt-1"
+                      placeholder="Paste the whole post: job title, company, duties and requirements."
+                      className="text-[15px]"
                     />
                   </div>
-
-                  <div>
-                    <label htmlFor="job-text-url-input" className="block text-xs font-medium text-muted-foreground">
-                      Source / Job URL (Optional — links to original posting)
+                  <div className="space-y-1.5">
+                    <label htmlFor="job-text-url-input" className="block text-sm font-bold text-foreground">
+                      Link to the original post <span className="font-semibold text-muted-foreground">(optional)</span>
                     </label>
                     <Input
                       id="job-text-url-input"
                       type="url"
+                      inputMode="url"
+                      autoComplete="off"
                       value={url}
                       onChange={(e) => setUrl(e.target.value)}
-                      placeholder="e.g. https://www.facebook.com/... or https://company.com/jobs/..."
-                      className="h-9 text-xs bg-background border-border mt-1"
+                      placeholder="https://…"
+                      className="text-[15px]"
                     />
+                    <p className="text-[13px] text-muted-foreground">So you can find the post again when you apply.</p>
                   </div>
                 </TabsContent>
               </Tabs>
 
-              {/* AI Model Engine Selector */}
-              <div className="bg-muted/40 border border-border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-foreground">AI Provider</p>
-                  <p className="text-xs text-muted-foreground">
-                    Select model engine for qualification scoring
-                  </p>
-                </div>
-                <select
-                  aria-label="Select AI provider"
-                  value={selectedProvider}
-                  onChange={(e) => setSelectedProvider(e.target.value)}
-                  className="bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring font-medium h-10"
-                >
-                  <option value="openrouter">OpenRouter Free (Nemotron 3 Ultra)</option>
-                  <option value="nemotron-light">OpenRouter Free (Nemotron 3.5 Lightning)</option>
-                  <option value="nvidia">NVIDIA NIM (Llama 3.3)</option>
-                  <option value="glm">Zhipu GLM (GLM-4-Flash)</option>
-                  <option value="groq">Groq (Llama 3.3)</option>
-                  <option value="gemini">Google Gemini (Gemini 2.5 Flash)</option>
-                  <option value="fallback">Local Heuristic (Offline)</option>
-                </select>
-              </div>
+              <ProviderSelect id="add-job-provider" value={selectedProvider} onChange={setSelectedProvider} />
 
-              {/* Error Message */}
               {error && (
-                <Alert variant="destructive">
-                  <AlertTriangle className="w-4 h-4" />
-                  <AlertTitle>Extraction Error</AlertTitle>
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
+                <div role="alert" className={ALERT}>
+                  <p>{error.message}</p>
+                  {tab === "url" && error.suggestText && (
+                    <button
+                      type="button"
+                      onClick={switchToText}
+                      className="mt-1.5 font-bold underline decoration-2 underline-offset-4"
+                    >
+                      Paste the text instead
+                    </button>
+                  )}
+                </div>
               )}
 
-              {/* Submit Button */}
-              <Button
-                type="submit"
-                disabled={loading}
-                variant="default"
-                className="w-full h-11 text-sm font-semibold gap-2"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Extracting & Scoring Qualifications...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-4 h-4" />
-                    Analyze & Qualify Job Fit
-                  </>
-                )}
-              </Button>
+              <div className="flex sm:justify-end">
+                <Button type="submit" variant="next" size="lg" className="w-full sm:w-auto">
+                  Check my fit <ArrowRight className="h-5 w-5" />
+                </Button>
+              </div>
             </form>
           ) : (
-            /* Result View */
-            <div className="space-y-5">
-              {/* Job Header Card */}
-              <div className="bg-muted/30 border border-border rounded-xl p-5 space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-xl font-bold text-foreground tracking-tight">
-                      {extractedJob.title}
-                    </h3>
-                    <p className="text-sm text-muted-foreground font-medium mt-1">
-                      {extractedJob.company} • {extractedJob.location || "Remote"} • {extractedJob.workplace_type}
-                      {(extractedJob.salary_min || extractedJob.salary_max) && (
-                        <span> • <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{formatSalaryRange(extractedJob.salary_min, extractedJob.salary_max, extractedJob.currency, true)}</span></span>
-                      )}
+            /* Result */
+            <div className="animate-rise space-y-6">
+              <section aria-label="Job and fit score" className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 sm:gap-6">
+                <div className="min-w-0">
+                  <h3 className="break-words text-xl font-extrabold leading-snug text-foreground">{job.title}</h3>
+                  <p className="mt-1 break-words text-[13px] font-semibold text-muted-foreground">{meta}</p>
+                  {salary && <p className="mt-1 text-sm font-bold text-foreground tabular">{salary}</p>}
+                  <div className="mt-4 flex flex-wrap items-end gap-x-3 gap-y-2">
+                    <p className="font-display text-[2.8rem] leading-none text-foreground tabular">
+                      {typeof job.match_score === "number" ? Math.round(job.match_score) : "–"}
+                      <span className="ml-1 font-sans text-sm font-bold text-muted-foreground">/100</span>
                     </p>
-                  </div>
-                  <MatchScoreBadge
-                    score={extractedJob.match_score}
-                    recommendation={extractedJob.recommendation}
-                    size="md"
-                    className="shrink-0 self-start sm:self-center"
-                  />
-                </div>
-
-                <div className="text-sm text-muted-foreground leading-relaxed bg-background/80 p-3.5 rounded-lg border border-border/70">
-                  {extractedJob.match_summary}
-                </div>
-              </div>
-
-              {/* Matched vs Missing Skills breakdown - Equal Height Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
-                <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-4 flex flex-col justify-between space-y-3">
-                  <div className="space-y-2">
-                    <h4 className="text-sm font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      Matching Skills ({extractedJob.matched_skills.length})
-                    </h4>
-                    <div className="flex flex-wrap gap-1.5">
-                      {extractedJob.matched_skills.length > 0 ? (
-                        extractedJob.matched_skills.map((s) => (
-                          <Badge
-                            key={s}
-                            variant="success"
-                            className="font-mono text-xs px-2.5 py-1"
-                          >
-                            ✓ {s}
-                          </Badge>
-                        ))
-                      ) : (
-                        <span className="text-xs text-muted-foreground">
-                          No direct match found
-                        </span>
-                      )}
-                    </div>
+                    <VerdictChip verdict={job.recommendation} className="mb-1" />
                   </div>
                 </div>
+                <FitFacts
+                  breakdown={breakdown}
+                  score={job.match_score}
+                  hideTotal
+                  className="self-start"
+                />
+              </section>
 
-                <div className="bg-rose-500/10 border border-rose-500/20 rounded-xl p-4 flex flex-col justify-between space-y-3">
-                  <div className="space-y-2">
-                    <h4 className="text-sm font-semibold text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
-                      <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                      Missing Critical Skills ({extractedJob.missing_critical_skills.length})
-                    </h4>
-                    <div className="flex flex-wrap gap-1.5">
-                      {extractedJob.missing_critical_skills.length > 0 ? (
-                        extractedJob.missing_critical_skills.map((s) => (
-                          <Badge
-                            key={s}
-                            variant="destructive"
-                            className="font-mono text-xs px-2.5 py-1"
-                          >
-                            ✗ {s}
-                          </Badge>
-                        ))
-                      ) : (
-                        <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
-                          ✓ All critical skills satisfied!
-                        </span>
-                      )}
-                    </div>
-                  </div>
+              {job.match_summary && (
+                <p className="max-w-prose text-[15px] leading-relaxed text-muted-foreground">{job.match_summary}</p>
+              )}
+
+              <section aria-label="Skills" className="grid gap-5 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <h4 className="text-sm font-bold text-foreground">
+                    Skills you have <span className="text-muted-foreground tabular">({job.matched_skills.length})</span>
+                  </h4>
+                  {job.matched_skills.length > 0 ? (
+                    <SkillChips skills={job.matched_skills} tone="have" label="Skills you have" />
+                  ) : (
+                    <p className="text-[13px] text-muted-foreground">None of the listed skills match your profile yet.</p>
+                  )}
                 </div>
-              </div>
+                <div className="space-y-2">
+                  <h4 className="text-sm font-bold text-foreground">
+                    Must-haves you're missing{" "}
+                    <span className="text-muted-foreground tabular">({job.missing_critical_skills.length})</span>
+                  </h4>
+                  {job.missing_critical_skills.length > 0 ? (
+                    <SkillChips skills={job.missing_critical_skills} tone="missing" label="Must-haves you're missing" />
+                  ) : (
+                    <p className="text-[13px] font-semibold text-cala-ink">You have every must-have skill.</p>
+                  )}
+                </div>
+              </section>
 
-              {/* Action Buttons Bar */}
-              <div className="pt-2 border-t border-border/80 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="space-y-3 border-t border-border pt-5">
                 {!addedToPipeline ? (
-                  <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto flex-1">
-                    <Button
-                      onClick={() => handleAddToPipeline("APPLIED")}
-                      disabled={savingStatus !== null}
-                      variant="default"
-                      className="flex-1 sm:flex-none font-semibold gap-2 text-sm h-10 px-5"
-                    >
-                      {savingStatus === "APPLIED" ? (
+                  <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                    <Button variant="next" onClick={() => handleAddToPipeline("SAVED")} disabled={savingStatus !== null}>
+                      {savingStatus === "SAVED" ? (
                         <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Adding...</span>
+                          <Spinner /> Saving…
                         </>
                       ) : (
                         <>
-                          <Check className="w-4 h-4" />
-                          <span>Add to Pipeline (Applied)</span>
+                          <BookmarkPlus className="h-4 w-4" /> Save to my jobs
                         </>
                       )}
                     </Button>
-                    <Button
-                      onClick={() => handleAddToPipeline("SAVED")}
-                      disabled={savingStatus !== null}
-                      variant="secondary"
-                      className="flex-1 sm:flex-none font-semibold gap-2 text-sm h-10 px-5"
-                    >
-                      {savingStatus === "SAVED" ? (
+                    <Button variant="outline" onClick={() => handleAddToPipeline("APPLIED")} disabled={savingStatus !== null}>
+                      {savingStatus === "APPLIED" ? (
                         <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Saving...</span>
+                          <Spinner /> Saving…
                         </>
                       ) : (
                         <>
-                          <BookmarkPlus className="w-4 h-4" />
-                          <span>Save to Wishlist</span>
+                          <Check className="h-4 w-4" /> I've already applied
                         </>
                       )}
+                    </Button>
+                    <Button variant="ghost" onClick={clearAll} className="sm:ml-auto">
+                      <RotateCcw className="h-4 w-4" /> Add another
                     </Button>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 text-sm font-semibold bg-emerald-500/10 border border-emerald-500/20 px-4 py-2 rounded-lg flex-1">
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>
-                      {savedStage === "SAVED"
-                        ? "Saved to Wishlist Pipeline"
-                        : "Registered in Applied Pipeline"}
-                    </span>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <p role="status" className="flex min-w-0 flex-1 items-start gap-2.5 text-[15px] font-semibold text-foreground">
+                      <span className="animate-pop mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-cala text-[hsl(96_70%_12%)]">
+                        <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                      </span>
+                      <span>
+                        {savedStage === "APPLIED"
+                          ? "Marked as applied. We'll remind you to follow up in 5 business days."
+                          : "Saved to your jobs."}
+                      </span>
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button asChild>
+                        <Link href={`/jobs?job=${job.id}`} onClick={resetAndClose}>
+                          Open in Jobs <ArrowRight className="h-4 w-4" />
+                        </Link>
+                      </Button>
+                      <Button variant="ghost" onClick={clearAll}>
+                        <RotateCcw className="h-4 w-4" /> Add another
+                      </Button>
+                    </div>
                   </div>
                 )}
-
-                <Button
-                  onClick={() => setExtractedJob(null)}
-                  variant="outline"
-                  className="w-full sm:w-auto h-10 text-sm px-4 gap-1.5 shrink-0"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Analyze Another</span>
-                </Button>
+                {saveError && (
+                  <p role="alert" className={ALERT}>
+                    {saveError}
+                  </p>
+                )}
               </div>
             </div>
           )}

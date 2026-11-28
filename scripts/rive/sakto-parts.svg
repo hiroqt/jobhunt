@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 224" width="210" height="224">
+  <!--
+    Sakto, the living-resume mascot: layered parts for the Rive editor.
+    Import this file into an artboard named "Sakto" (210 x 224). Group ids match
+    the nodes the app's generated file uses (scripts/rive/build_sakto_riv.py), so
+    the state machine described in README.md maps 1:1.
+    Colours are the light theme. In dark theme the "line" colour becomes #D1E6DB
+    and the thinking dots #A8BDB3 (the `dark` input). The face always stays #10211B.
+    Parts shown only in some states (dots, confetti, armUp, mouthOpen, mouthThink,
+    mouthFlat, lens) are included at full opacity so you can see them; hide them
+    by default in your idle animation.
+  -->
+  <g id="shadow"><ellipse cx="101" cy="214" rx="54" ry="7" fill="#10211B" fill-opacity="0.12"/></g>
+
+  <g id="dots" fill="#54635C">
+    <circle id="dot0" cx="168" cy="40" r="4.5"/>
+    <circle id="dot1" cx="182" cy="26" r="5.5"/>
+    <circle id="dot2" cx="197" cy="10" r="6.5"/>
+  </g>
+
+  <g id="confetti">
+    <rect id="bit0" x="30" y="6" width="9" height="5" rx="2" fill="#FFB627"/>
+    <circle id="bit1" cx="62" cy="2" r="4" fill="#F2545B"/>
+    <rect id="bit2" x="150" y="2" width="9" height="5" rx="2" fill="#7DC242"/>
+    <circle id="bit3" cx="180" cy="14" r="4" fill="#FFB627"/>
+    <rect id="bit4" x="12" y="34" width="8" height="5" rx="2" fill="#7DC242"/>
+    <circle id="bit5" cx="196" cy="48" r="3.5" fill="#F2545B"/>
+  </g>
+
+  <!-- body: pivot for the bob and the hop squash is the feet, (101, 210) -->
+  <g id="body">
+    <ellipse id="foot0" cx="80" cy="204" rx="13" ry="6.5" fill="#10211B"/>
+    <ellipse id="foot1" cx="122" cy="204" rx="13" ry="6.5" fill="#10211B"/>
+    <path id="armLeft" d="M46 122q-22 10-27 33" stroke="#10211B" stroke-width="7" fill="none" stroke-linecap="round"/>
+
+    <path id="sheet" d="M44 26a12 12 0 0 1 12-12h68l34 34v136a12 12 0 0 1-12 12H56a12 12 0 0 1-12-12z"
+          fill="#FFFFFF" stroke="#10211B" stroke-width="5" stroke-linejoin="round"/>
+    <path id="fold" d="M124 14v22a12 12 0 0 0 12 12h22" fill="#E7F0E9" stroke="#10211B" stroke-width="5" stroke-linejoin="round"/>
+
+    <circle id="cheekL" cx="70" cy="106" r="7" fill="#F2545B" fill-opacity="0.45"/>
+    <circle id="cheekR" cx="134" cy="106" r="7" fill="#F2545B" fill-opacity="0.45"/>
+
+    <!-- eyes: blink = scaleY around (102, 86); pupils: slide x ±3 to read -->
+    <g id="eyes">
+      <g id="pupils">
+        <circle id="eyeL" cx="84" cy="86" r="8.5" fill="#10211B"/>
+        <circle id="eyeR" cx="120" cy="86" r="8.5" fill="#10211B"/>
+        <circle id="glintL" cx="87" cy="83" r="2.8" fill="#FFFFFF"/>
+        <circle id="glintR" cx="123" cy="83" r="2.8" fill="#FFFFFF"/>
+      </g>
+    </g>
+
+    <path id="mouthSmile" d="M90 106q12 13 24 0" stroke="#10211B" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <g id="mouthOpen">
+      <path id="mouth" d="M88 104q14 24 28 0z" fill="#10211B"/>
+      <path id="tongue" d="M95 112q7 6 14 0z" fill="#F2545B"/>
+    </g>
+    <circle id="mouthThink" cx="108" cy="110" r="4.5" fill="none" stroke="#10211B" stroke-width="4"/>
+    <path id="mouthFlat" d="M92 110h20" stroke="#10211B" stroke-width="5" stroke-linecap="round"/>
+
+    <rect id="line1" x="64" y="134" width="76" height="8" rx="4" fill="#7DC242"/>
+    <rect id="line2" x="64" y="150" width="56" height="8" rx="4" fill="#D2DDD4"/>
+    <rect id="line3" x="64" y="166" width="66" height="8" rx="4" fill="#D2DDD4"/>
+
+    <!-- right arm: wave = rotate around the shoulder (156, 118), -18deg to +10deg -->
+    <g id="armRight">
+      <path id="armDown" d="M156 122q22 10 27 33" stroke="#10211B" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <path id="armUp" d="M156 114q24-14 22-42" stroke="#10211B" stroke-width="7" fill="none" stroke-linecap="round"/>
+    </g>
+
+    <!-- lens: scanning moves it around the resume lines (centre 100, 150) -->
+    <g id="lens">
+      <circle id="glass" cx="100" cy="150" r="21" fill="#FFB627" fill-opacity="0.28" stroke="#10211B" stroke-width="6"/>
+      <path id="handle" d="M115 165l17 17" stroke="#10211B" stroke-width="9" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

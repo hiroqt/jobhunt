@@ -3,30 +3,36 @@ import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
+/**
+ * Capsule buttons. `next` (mango) is reserved for the one next step on a screen.
+ * Everything else uses `default` (seaweed), `outline`, `secondary` or `ghost`.
+ */
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-xl text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.99]",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-bold ring-offset-background transition-[transform,background-color,box-shadow,color] duration-200 ease-out-expo focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.97] [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow hover:bg-primary/90",
+          "bg-primary text-primary-foreground shadow-[0_6px_16px_-8px_hsl(var(--primary)/0.6)] hover:bg-primary/90",
+        next:
+          "bg-mango text-mango-ink shadow-[0_8px_18px_-8px_hsl(var(--mango-deep)/0.75),inset_0_-2px_0_hsl(var(--mango-deep)/0.35)] hover:bg-mango/90 hover:-translate-y-px disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
+          "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline:
-          "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
+          "border-1.5 border-input bg-card text-foreground hover:bg-accent hover:border-foreground/25",
         secondary:
-          "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
+          "bg-secondary text-secondary-foreground hover:bg-accent",
         ghost:
-          "hover:bg-accent hover:text-accent-foreground",
+          "text-foreground/80 hover:bg-accent hover:text-foreground",
         link:
-          "text-primary underline-offset-4 hover:underline",
+          "rounded-md text-foreground underline decoration-mango decoration-2 underline-offset-4 hover:decoration-foreground",
         success:
-          "bg-emerald-600 text-white shadow-sm hover:bg-emerald-700",
+          "bg-cala text-[hsl(96_70%_12%)] hover:bg-cala/90",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-lg px-3 text-xs",
-        lg: "h-11 rounded-xl px-6 text-base",
+        default: "h-10 px-5",
+        sm: "h-9 px-4 text-[13px]",
+        lg: "h-12 px-7 text-base",
         icon: "h-10 w-10",
       },
     },

@@ -19,7 +19,7 @@ const STORAGE_KEY = "theme";
 export const ThemeProvider: React.FC<{
   children: React.ReactNode;
   defaultTheme?: Theme;
-}> = ({ children, defaultTheme = "dark" }) => {
+}> = ({ children, defaultTheme = "system" }) => {
   const [theme, setThemeState] = useState<Theme>(() => {
     if (typeof window !== "undefined") {
       const stored = localStorage.getItem(STORAGE_KEY) as Theme | null;

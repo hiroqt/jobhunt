@@ -1,6 +1,11 @@
 import React from "react";
 import { MatchBreakdown } from "@/types";
+import { CountUp } from "@/components/motion/CountUp";
 import { cn } from "@/lib/utils";
+
+/** The label prints top to bottom: each row ticks up a beat after the one above. */
+const ROW_BEAT = 0.045;
+const ROW_DURATION = 0.42;
 
 /**
  * The fit score printed like a nutrition-facts panel.
@@ -22,9 +27,20 @@ interface FitFactsProps {
   className?: string;
   /** Hide the total row when the score is shown big elsewhere. */
   hideTotal?: boolean;
+  /** Tick the numbers in when they arrive (the one job being read), instead of showing them still. */
+  animate?: boolean;
 }
 
-export const FitFacts: React.FC<FitFactsProps> = ({ breakdown, score, className, hideTotal }) => {
+export const FitFacts: React.FC<FitFactsProps> = ({ breakdown, score, className, hideTotal, animate }) => {
+  const num = (value: number | null | undefined, delay: number) =>
+    animate ? (
+      <CountUp value={value} duration={ROW_DURATION} delay={delay} />
+    ) : typeof value === "number" && Number.isFinite(value) ? (
+      Math.round(value)
+    ) : (
+      "–"
+    );
+
   return (
     <figure
       className={cn(
@@ -38,14 +54,14 @@ export const FitFacts: React.FC<FitFactsProps> = ({ breakdown, score, className,
         Fit Facts
       </figcaption>
       <dl className="text-[12px] leading-[1.45]">
-        {FIT_ROWS.map((row) => {
+        {FIT_ROWS.map((row, i) => {
           const raw = breakdown ? Number(breakdown[row.key]) : NaN;
           const points = Number.isFinite(raw) ? Math.round((raw * row.weight) / 100) : null;
           return (
             <div key={row.key} className="flex justify-between gap-3 border-b border-foreground/80 py-px last:border-b-0">
               <dt>{row.label}</dt>
               <dd className="font-extrabold">
-                {points === null ? "–" : points}
+                {num(points, i * ROW_BEAT)}
                 <span className="font-medium text-muted-foreground">/{row.weight}</span>
               </dd>
             </div>
@@ -55,7 +71,10 @@ export const FitFacts: React.FC<FitFactsProps> = ({ breakdown, score, className,
       {!hideTotal && (
         <div className="mt-0.5 flex justify-between border-t-[4px] border-foreground pt-0.5 text-[13px] font-black">
           <span>Total fit</span>
-          <span>{typeof score === "number" ? Math.round(score) : "–"}/100</span>
+          <span>
+            {num(score, FIT_ROWS.length * ROW_BEAT)}
+            /100
+          </span>
         </div>
       )}
     </figure>

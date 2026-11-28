@@ -2,19 +2,19 @@
 name: sakto ka
 description: Every job comes in its own snack pack, with the Fit Facts printed on the back.
 colors:
-  ground: "hsl(96 22% 95.5%)"
+  ground: "hsl(36 20% 98.4%)"
   paper-white: "hsl(0 0% 100%)"
-  paper-edge: "hsl(129 12% 80%)"
-  sea-paper: "hsl(162 22% 90%)"
-  seaweed-ink: "hsl(159 35% 10%)"
-  seaweed: "hsl(162 47% 11%)"
-  seaweed-raised: "hsl(160 40% 16%)"
-  rail-foreground: "hsl(148 30% 88%)"
-  rail-muted: "hsl(155 18% 58%)"
-  leaf-wash: "hsl(129 18% 92%)"
-  leaf-muted-text: "hsl(152 8% 36%)"
-  hairline: "hsl(129 11% 87%)"
-  field-line: "hsl(129 11% 82%)"
+  paper-edge: "hsl(36 8% 80%)"
+  stone-paper: "hsl(36 12% 92.5%)"
+  ink: "hsl(200 10% 9%)"
+  shell: "hsl(200 10% 9%)"
+  shell-raised: "hsl(200 6% 17%)"
+  rail-foreground: "hsl(36 14% 90%)"
+  rail-muted: "hsl(30 5% 62%)"
+  wash: "hsl(36 14% 95%)"
+  muted-text: "hsl(30 5% 37%)"
+  hairline: "hsl(36 10% 90%)"
+  field-line: "hsl(36 8% 84%)"
   mango: "hsl(40 100% 58%)"
   mango-soft: "hsl(42 100% 93%)"
   mango-ink: "hsl(35 100% 13%)"
@@ -26,17 +26,17 @@ colors:
   watermelon-soft: "hsl(357 90% 95%)"
   watermelon-ink: "hsl(357 70% 38%)"
   destructive: "hsl(357 67% 48%)"
-  dark-ground: "hsl(162 47% 11%)"
-  dark-paper: "hsl(168 43% 13%)"
-  dark-paper-cala: "hsl(128 26% 15.5%)"
-  dark-paper-mango: "hsl(52 22% 15.5%)"
-  dark-paper-melon: "hsl(352 18% 16.5%)"
-  dark-sea-paper: "hsl(165 34% 19%)"
-  dark-foreground: "hsl(135 24% 93%)"
-  dark-hairline: "hsl(163 33% 21%)"
-  dark-muted-text: "hsl(150 14% 70%)"
-  dark-rail: "hsl(162 51% 7.5%)"
-  dark-mascot-line: "hsl(148 30% 86%)"
+  dark-ground: "hsl(36 6% 7.5%)"
+  dark-paper: "hsl(36 5% 11%)"
+  dark-paper-cala: "hsl(96 14% 14%)"
+  dark-paper-mango: "hsl(40 18% 14%)"
+  dark-paper-melon: "hsl(355 14% 15%)"
+  dark-stone-paper: "hsl(36 5% 17%)"
+  dark-foreground: "hsl(36 14% 93%)"
+  dark-hairline: "hsl(36 5% 19%)"
+  dark-muted-text: "hsl(30 6% 68%)"
+  dark-rail: "hsl(36 6% 5.5%)"
+  dark-mascot-line: "hsl(36 14% 88%)"
 typography:
   display:
     fontFamily: "M PLUS Rounded 1c, Figtree, system-ui, sans-serif"
@@ -108,7 +108,7 @@ components:
     padding: "0 20px"
     height: "40px"
   button-default:
-    backgroundColor: "{colors.seaweed}"
+    backgroundColor: "{colors.shell}"
     textColor: "{colors.ground}"
     typography: "{typography.ui}"
     rounded: "{rounded.full}"
@@ -116,57 +116,57 @@ components:
     height: "40px"
   button-outline:
     backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.seaweed-ink}"
+    textColor: "{colors.ink}"
     typography: "{typography.ui}"
     rounded: "{rounded.full}"
     padding: "0 20px"
     height: "40px"
   button-ghost:
-    textColor: "{colors.seaweed-ink}"
+    textColor: "{colors.ink}"
     typography: "{typography.ui}"
     rounded: "{rounded.full}"
     padding: "0 20px"
     height: "40px"
   paper-sheet:
     backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.seaweed-ink}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.pack}"
     padding: "24px"
   paper-slip:
     backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.seaweed-ink}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.slip}"
     padding: "16px"
   paper-cala:
     backgroundColor: "{colors.calamansi-soft}"
-    textColor: "{colors.seaweed-ink}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.pack}"
   paper-mango:
     backgroundColor: "{colors.mango-soft}"
-    textColor: "{colors.seaweed-ink}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.pack}"
   paper-melon:
     backgroundColor: "{colors.watermelon-soft}"
-    textColor: "{colors.seaweed-ink}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.pack}"
   paper-sea:
-    backgroundColor: "{colors.sea-paper}"
-    textColor: "{colors.seaweed-ink}"
+    backgroundColor: "{colors.stone-paper}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.pack}"
   paper-flat:
     backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.seaweed-ink}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.3xl}"
     padding: "28px"
   input:
     backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.seaweed-ink}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.xl}"
     padding: "8px 14px"
     height: "44px"
   tabs-list:
-    backgroundColor: "{colors.leaf-wash}"
-    textColor: "{colors.leaf-muted-text}"
+    backgroundColor: "{colors.wash}"
+    textColor: "{colors.muted-text}"
     rounded: "{rounded.full}"
     height: "44px"
   verdict-apply:
@@ -180,21 +180,21 @@ components:
     rounded: "{rounded.full}"
     padding: "4px 10px"
   verdict-skip:
-    textColor: "{colors.leaf-muted-text}"
+    textColor: "{colors.muted-text}"
     rounded: "{rounded.full}"
     padding: "4px 10px"
   fit-facts:
     backgroundColor: "{colors.paper-white}"
-    textColor: "{colors.seaweed-ink}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.md}"
     width: "10rem"
     padding: "6px 10px"
   nav-rail:
-    backgroundColor: "{colors.seaweed}"
+    backgroundColor: "{colors.shell}"
     textColor: "{colors.rail-foreground}"
     width: "16rem"
   nav-item-active:
-    backgroundColor: "{colors.seaweed-raised}"
+    backgroundColor: "{colors.shell-raised}"
     textColor: "{colors.paper-white}"
     rounded: "{rounded.xl}"
 ---
@@ -205,15 +205,15 @@ components:
 
 **Creative North Star: "The Snack Pack"**
 
-Every job arrives in its own pack, with its nutrition panel printed on the back. The world borrows from Asian snack and candy packaging: sheets of scissor-cut paper on a cool, slightly green ground, a deep seaweed shell holding the navigation, and three fruit flavours that each mean one thing. A friendly resume mascot, Sakto, reacts while the AI works. The fit score is never a bare percentage. It is printed as a Fit Facts panel, at one size, with the same rows in the same order, so two jobs compare at a glance.
+Every job arrives in its own pack, with its nutrition panel printed on the back. The world borrows from Asian snack and candy packaging: sheets of scissor-cut paper on a clean pearl-white ground (the same palette as the landing page), an ink shell holding the navigation, and three fruit flavours that each mean one thing. A friendly resume mascot, Sakto, reacts while the AI works. The fit score is never a bare percentage. It is printed as a Fit Facts panel, at one size, with the same rows in the same order, so two jobs compare at a glance.
 
-Surfaces are paper, not boxes. Each sheet has a slightly uneven hand-cut edge, faint grain and a soft shadow that follows the cut, so the screen reads as a table of cut-out cards. When paper is tinted, the tint says what the sheet is about: a job's verdict, a pipeline stage, the next step, a tip. Plain sheets are everything else. The density is relaxed but purposeful. Each screen points to one next step and paints it mango. Copy is plain, and the interface promises only what the code actually does. The pack also refuses the category default: grey SaaS cards with a blue accent and a bare percentage score.
+Surfaces are paper, not boxes. Each sheet has a slightly uneven hand-cut edge and a soft shadow that follows the cut, with no grain, so the screen reads as a table of cut-out cards. When paper is tinted, the tint says what the sheet is about: a job's verdict, a pipeline stage, the next step, a tip. Plain sheets are everything else. The density is relaxed but purposeful. Each screen points to one next step and paints it mango. Copy is plain, and the interface promises only what the code actually does. The pack also refuses the category default: grey SaaS cards with a blue accent and a bare percentage score.
 
-Light and dark are equal citizens. In dark mode the ground becomes seaweed, the paper becomes a deeper green stock, tinted sheets become deep seaweed stock with a hint of flavour and a coloured cut edge, and the flavours keep their meaning. The rail stays dark in both themes.
+Light and dark are equal citizens. In dark mode the ground becomes neutral charcoal, the paper a slightly lighter charcoal stock, tinted sheets become charcoal stock with a hint of flavour and a coloured cut edge, and the flavours keep their meaning. The rail stays dark in both themes. No neutral is green.
 
 **Key Characteristics:**
-- Surfaces are scissor-cut paper: hand-cut asymmetric corners (about 22px), faint grain, a 1px cut edge and a drop shadow that follows the cut. No hairline borders on surfaces.
-- Tinted paper carries meaning: calamansi, mango, watermelon and sea stock mark verdicts, stages, the next step and tips.
+- Surfaces are scissor-cut paper: hand-cut asymmetric corners (about 22px), no grain, a 1px cut edge and a drop shadow that follows the cut. No hairline borders on surfaces.
+- Tinted paper carries meaning: calamansi, mango, watermelon and stone stock mark verdicts, stages, the next step and tips.
 - Mango marks the single next step on a screen and nothing else.
 - Fit Facts is the signature component: fixed 10rem width, six fixed rows, nutrition-label rules.
 - Verdicts read without colour: solid, half or outline SVG marks plus a word.
@@ -222,7 +222,7 @@ Light and dark are equal citizens. In dark mode the ground becomes seaweed, the 
 
 ## Colors
 
-A seaweed-and-paper base with three fruit flavours. Each flavour carries one meaning, and a soft and an ink partner give it fills, paper stock and text. All values are HSL custom properties in `globals.css`. Light values live on `:root` and dark values on `.dark`.
+A pearl-and-ink base with three fruit flavours, shared with the landing page. Each flavour carries one meaning, and a soft and an ink partner give it fills, paper stock and text. All values are HSL custom properties in `globals.css`. Light values live on `:root` and dark values on `.dark`.
 
 ### Primary
 - **Mango** (`--mango`): the next-step flavour. It fills the one `next` button per screen, the current-step number in the setup checklist, the current step in the wizard progress, the brand wordmark in the rail, and colours text selection (45% alpha). **Mango Deep** (`--mango-deep`) is the caret colour, the button's inner lip and its glow. **Mango Ink** is text on mango. **Mango Soft** is the REVIEW verdict fill and the mango paper stock (`--paper-mango`).
@@ -234,25 +234,25 @@ A seaweed-and-paper base with three fruit flavours. Each flavour carries one mea
 - **Watermelon** (`--melon`): prepare and alerts. It covers the Interview prep nav tile, the unread-notification dot and badge, link-problem notes on job rows and the soft destructive badge. **Watermelon Soft** is the watermelon paper stock (`--paper-melon`). **Destructive** (`--destructive`) is the deeper red kept for destructive buttons.
 
 ### Neutral
-- **Ground** (`--background`): the cool, faintly green page ground (light theme) that the paper sits on.
+- **Ground** (`--background`): pearl white (`36 20% 98.4%`), the plain page ground (light theme) that the paper sits on. No grain (`--grain: none`).
 - **Paper White** (`--paper`, `--card`, `--popover`): plain paper stock, and the fill of inputs, popovers and Fit Facts.
 - **Paper Edge** (`--paper-edge` at `--paper-edge-alpha` 0.55): the 1px inset cut edge on plain paper. In dark mode it becomes the pale foreground at 0.09.
-- **Sea Paper** (`--sea-soft`): a pale seaweed stock for the Offers count, with a faint rail-coloured edge (0.18).
-- **Seaweed Ink** (`--foreground`): body text, and the mascot's face in every theme.
-- **Seaweed** (`--primary`, `--rail`): the default button fill and the nav rail.
-- **Seaweed Raised** (`--rail-raised`): the active nav item and hover states inside the rail.
+- **Stone Paper** (`--sea-soft`): a pale warm-stone stock for the Offers count, with a faint rail-coloured edge (0.18).
+- **Ink** (`--foreground`): body text, and the mascot's face in every theme.
+- **Shell** (`--primary`, `--rail`): ink, the default button fill and the nav rail.
+- **Shell Raised** (`--rail-raised`): the active nav item and hover states inside the rail.
 - **Rail Foreground / Rail Muted**: text and group labels on the rail.
-- **Leaf Wash** (`--secondary`, `--muted`, `--accent`): tab tracks, secondary buttons, hover fills and code wells.
-- **Leaf Muted Text** (`--muted-foreground`): supporting sentences and meta lines.
+- **Wash** (`--secondary`, `--muted`, `--accent`): tab tracks, secondary buttons, hover fills and code wells.
+- **Muted Text** (`--muted-foreground`): supporting sentences and meta lines.
 - **Hairline / Field Line** (`--border`, `--input`): strokes for fields, popovers, the header bar's bottom edge and dashed empty states. Never around a paper surface.
-- **Dark set**: Dark Ground, Dark Paper, the three Dark Paper tints, Dark Sea Paper, Dark Foreground, Dark Hairline, Dark Muted Text, Dark Rail and Dark Mascot Line. In dark mode `--primary` flips to the pale foreground, `--ring` turns mango, and tinted paper raises its coloured edge to 0.5 (`--paper-tint-edge`, 0.4 in light).
+- **Dark set**: Dark Ground, Dark Paper, the three Dark Paper tints, Dark Stone Paper, Dark Foreground, Dark Hairline, Dark Muted Text, Dark Rail and Dark Mascot Line. In dark mode `--primary` flips to the pale foreground, `--ring` turns mango, and tinted paper raises its coloured edge to 0.5 (`--paper-tint-edge`, 0.4 in light).
 
 ### Named Rules
-**The One Mango Rule.** Solid mango is reserved for the single next-step action on a screen: Button variant `next`, or the current-step marker in the setup checklist. If two solid mango things on one screen compete, one of them is wrong. Header actions such as "+ Add job" use the seaweed default. Mango paper is the quiet stock behind that step, not a second call to action.
+**The One Mango Rule.** Solid mango is reserved for the single next-step action on a screen: Button variant `next`, or the current-step marker in the setup checklist. If two solid mango things on one screen compete, one of them is wrong. Header actions such as "+ Add job" use the ink default. Mango paper is the quiet stock behind that step, not a second call to action.
 
 **The Flavour Means Something Rule.** Calamansi means apply, done or find. Watermelon means prepare or alert. Mango means next, or your move: the REVIEW verdict, the Applied stage with its follow-ups, the current step. The same meanings hold for tinted paper. Never use a flavour, or a tinted sheet, for decoration that contradicts its meaning.
 
-**The Always-Seaweed Rail Rule.** The navigation rail is dark seaweed in both themes. In dark mode it goes deeper (`--rail` 7.5% lightness) rather than lighter.
+**The Always-Ink Rail Rule.** The navigation rail is dark ink in both themes. In dark mode it goes deeper (`--rail` charcoal at 5.5% lightness) rather than lighter.
 
 ## Typography
 
@@ -278,7 +278,7 @@ A seaweed-and-paper base with three fruit flavours. Each flavour carries one mea
 
 ## Layout
 
-The app shell is a fixed 16rem seaweed rail on the left (from `md` up; below that it opens as a mobile sheet from a header menu button) and a sticky 64px top bar. The bar is translucent (background at 90% with blur) over a hairline bottom edge. It carries the page title as the h1, Notifications, Help and the page's header action.
+The app shell is a fixed 16rem ink rail on the left (from `md` up; below that it opens as a mobile sheet from a header menu button) and a sticky 64px top bar. The bar is translucent (background at 90% with blur) over a hairline bottom edge. It carries the page title as the h1, Notifications, Help and the page's header action.
 
 Spacing sits on a 4px grid: 8, 12, 16, 24 and 32px steps. Sheets use 24px padding (32px for the hero, 16–20px for slips and count cards), sections are separated by 32px, and grids use 12–24px gutters, which leave room for each sheet's shadow. Content reflows by whole columns. The Home hero row splits 1.35fr / 1fr at `xl` and stacks below. Match packs run 1, 2, then 3 columns (`md`, `xl`), and pipeline counts are a fixed 2×2.
 
@@ -286,17 +286,17 @@ Each page opens with a PageIntro: one plain sentence on what the page is for, pl
 
 ## Elevation & Depth
 
-Depth comes from paper. Every surface is a cut sheet lifted off the ground by a two-layer drop shadow tinted seaweed (pure black in dark mode) that follows the cut edge, not the bounding box. The sheet is painted on a `::before` layer behind the content, so text stays crisp while the edge is gently displaced by an SVG filter (`<PaperDefs/>`: fractal noise into `feDisplacementMap`, scale 4, three seeds). Interactive sheets lift 2px on hover with a deeper shadow. Scrolling and full-screen sheets (dialogs, drawers, the setup wizard work area) use flat paper: the same stock, grain, corners and a single heavier shadow, with no edge filter, because a scroll container would clip it. Buttons, the active tab chip and floating menus keep their own small shadows.
+Depth comes from paper. Every surface is a cut sheet lifted off the ground by a two-layer drop shadow tinted warm ink (pure black in dark mode) that follows the cut edge, not the bounding box. The sheet is painted on a `::before` layer behind the content, so text stays crisp while the edge is gently displaced by an SVG filter (`<PaperDefs/>`: fractal noise into `feDisplacementMap`, scale 4, three seeds). Interactive sheets lift 2px on hover with a deeper shadow. Scrolling and full-screen sheets (dialogs, drawers, the setup wizard work area) use flat paper: the same stock, corners and a single heavier shadow, with no edge filter, because a scroll container would clip it. Buttons, the active tab chip and floating menus keep their own small shadows.
 
 ### Shadow Vocabulary
-- **Paper drop** (`drop-shadow(0 1px 0.6px hsl(var(--paper-shade)/var(--paper-shadow-1))) drop-shadow(0 7px 12px hsl(var(--paper-shade)/var(--paper-shadow-2)))`): every `.paper` sheet. Shade is seaweed ink at 0.13 / 0.11 in light, black at 0.45 / 0.32 in dark.
+- **Paper drop** (`drop-shadow(0 1px 0.6px hsl(var(--paper-shade)/var(--paper-shadow-1))) drop-shadow(0 7px 12px hsl(var(--paper-shade)/var(--paper-shadow-2)))`): every `.paper` sheet. Shade is warm ink (`30 14% 18%`) at 0.13 / 0.11 in light, black at 0.45 / 0.32 in dark.
 - **Slip drop** (`drop-shadow(0 1px 0.5px …) drop-shadow(0 3px 5px …)`): small slips and notes laid on a sheet.
 - **Paper lift** (`drop-shadow(0 2px 1px …) drop-shadow(0 14px 18px … ×1.25)` with `translateY(-2px)`): hover and focus on interactive sheets.
 - **Flat sheet** (`0 1px 1px hsl(var(--paper-shade)/var(--paper-shadow-1)), 0 30px 60px -24px hsl(var(--paper-shade)/calc(var(--paper-shadow-2)*3))`): dialogs, drawers and the wizard work area.
-- **Button drop** (`0 6px 16px -8px hsl(var(--primary)/0.6)`): seaweed default buttons.
+- **Button drop** (`0 6px 16px -8px hsl(var(--primary)/0.6)`): ink default buttons.
 - **Mango lift** (`0 8px 18px -8px hsl(var(--mango-deep)/0.75), inset 0 -2px 0 hsl(var(--mango-deep)/0.35)`): the next-step button only.
 - **Tab chip** (`0 2px 8px -2px hsl(var(--foreground)/0.18)`): the active tab trigger.
-- **Float** (`0 18px 40px -16px hsl(162 47% 5% / 0.45)`): select and dropdown menus.
+- **Float** (`0 18px 40px -16px hsl(30 14% 10% / 0.35)`): select and dropdown menus.
 
 ### Named Rules
 **The Cut Paper Rule.** Every surface is paper: a Card, `.paper` sheet or `.paper-slip`, never a hairline-bordered `bg-card` box. Neighbouring sheets take different cuts (by position, or `.cut-a/-b/-c` when each is an only child) so none look stamped. Colour on paper means something; plain paper is the default. A sheet that scrolls or fills the screen goes flat (`.paper-flat`) and never carries the edge filter.
@@ -313,23 +313,23 @@ Controls stay smooth and machine-made against the paper: buttons, chips, badges,
 Tactile capsules that press in.
 - **Shape:** full capsule. Heights are 40px (default), 36px (sm), 48px (lg) and 40px square (icon). Text is bold Figtree.
 - **Next (mango):** mango fill, mango-ink text and the mango lift shadow. On hover it rises 1px. Disabled, it falls back to a muted fill, not a faded mango. Use one per screen.
-- **Default:** seaweed fill with pale text and the button drop. This is the workhorse for every other primary-ish action.
+- **Default:** ink fill with pearl text and the button drop. This is the workhorse for every other primary-ish action.
 - **Outline:** a white capsule with a 1.5px field-line border. Hover gives an accent fill and a darker border.
-- **Secondary / Ghost:** leaf-wash fill, or transparent with an accent hover.
+- **Secondary / Ghost:** wash fill, or transparent with an accent hover.
 - **Success:** calamansi fill with dark calamansi text.
 - **Link:** text with a 2px mango underline at a 4px offset.
-- **Press / Focus:** `active:scale(0.97)`. The focus ring is 2px with a 2px offset (seaweed in light, mango in dark). Transitions run 200ms on ease-out-expo.
+- **Press / Focus:** `active:scale(0.97)`. The focus ring is 2px with a 2px offset (ink in light, mango in dark). Transitions run 200ms on ease-out-expo.
 
 ### Chips / Badges
 - **Badges:** capsules in 12px bold, in soft-fill flavour pairs: success (calamansi), warning (mango), destructive (watermelon), muted and outline.
 - **Verdict chip:** see the signature section below.
 
 ### Cards / Containers (Paper)
-- **Sheet (`.paper`, the Card component):** plain paper stock with grain, a 1px inset cut edge, the paper drop and an uneven 21–25px cut. Padding 24px; hero 32px.
+- **Sheet (`.paper`, the Card component):** plain paper stock (no grain), a 1px inset cut edge, the paper drop and an uneven 21–25px cut. Padding 24px; hero 32px.
 - **Slip (`.paper-slip`):** the small version for notes and callouts laid on a sheet: the current checklist step, the sticky save bar, gap and keyword notes, copy rows. 13–16px cut, slip drop.
-- **Tinted stock:** `.paper-cala`, `.paper-mango`, `.paper-melon`, `.paper-sea` swap the stock and colour the cut edge. Pipeline counts are cut from their stage's paper (calamansi Jobs found, mango Applied, watermelon Interviewing, sea Offers). Job packs, job rows and the job detail sheet are cut by verdict (calamansi APPLY, mango REVIEW, plain SKIP). The next-step slip and the follow-up note are mango; tips and success notices are calamansi; gaps are watermelon.
+- **Tinted stock:** `.paper-cala`, `.paper-mango`, `.paper-melon`, `.paper-sea` (stone) swap the stock and colour the cut edge. Pipeline counts are cut from their stage's paper (calamansi Jobs found, mango Applied, watermelon Interviewing, stone Offers). Job packs, job rows and the job detail sheet are cut by verdict (calamansi APPLY, mango REVIEW, plain SKIP). The next-step slip and the follow-up note are mango; tips and success notices are calamansi; gaps are watermelon.
 - **Lift and select:** `.paper-lift` on anything clickable (count cards, match packs, job rows, help links). `.paper-selected` draws a firm 2px foreground cut line on the selected job row.
-- **Flat sheet (`.paper-flat`):** dialogs, the right and left drawers (`.paper-drawer-right/-left`), and the setup wizard work area. Same stock, grain and corners, the flat-sheet shadow, and a border in the cut-edge colour instead of the filter.
+- **Flat sheet (`.paper-flat`):** dialogs, the right and left drawers (`.paper-drawer-right/-left`), and the setup wizard work area. Same stock and corners, the flat-sheet shadow, and a border in the cut-edge colour instead of the filter.
 
 ### Inputs / Fields
 - **Style:** 44px tall, 18px radius, 1.5px field-line border, white fill. The caret is mango-deep.
@@ -337,12 +337,12 @@ Tactile capsules that press in.
 - **Disabled:** 50% opacity, not-allowed cursor.
 
 ### Tabs
-A capsule track in leaf wash, 44px tall. The active trigger becomes a white chip with the tab-chip shadow.
+A capsule track in wash, 44px tall. The active trigger becomes a white chip with the tab-chip shadow.
 
-### Navigation (Seaweed Rail)
+### Navigation (Ink Rail)
 - The wordmark "sakto ka" is in display type and mango.
 - Groups follow a fixed order: Home, then Find (Search jobs, Jobs), Apply (Resume, Cover letters), Prepare (Interview prep) and Settings (Profile, AI agents). Group names use the uppercase label style in rail-muted.
-- Each item has a 32px icon tile. Idle, the icon wears its group's flavour colour. Active, the tile fills with that flavour and the row takes seaweed-raised with white text.
+- Each item has a 32px icon tile. Idle, the icon wears its group's flavour colour. Active, the tile fills with that flavour and the row takes shell-raised with white text.
 - The footer holds the profile avatar and summary, then the theme toggle and maker credit.
 - On mobile the rail becomes a sheet opened from the header menu button and closes with Escape or on route change.
 
@@ -362,7 +362,7 @@ Verdicts carry a shape and a word, so they read without colour.
 ### Mascot (Sakto)
 A resume sheet with a face. It plays as a Rive animation (`/mascot/sakto.riv`, state machine `Mascot`), with the SVG + CSS version as the fallback for the server render, while Rive loads, if it fails, and under reduced motion. Rive starts only once a mascot is on screen.
 - **States:** idle, wave, reading, scanning, thinking and celebrating (`state` input 0–5). Callers pass a state, never animation details. The Rive file is generated by `scripts/rive/build_sakto_riv.py`; a designer-made file can replace it under the same contract (`scripts/rive/README.md`).
-- **Colour:** the outline and limbs use `--mascot-line`, which flips with the theme; the Rive version reads the same variable and sets its `dark` input. The face stays dark seaweed ink on the white sheet in both themes.
+- **Colour:** the outline and limbs use `--mascot-line`, which flips with the theme; the Rive version reads the same variable and sets its `dark` input. The face stays dark ink on the white sheet in both themes.
 - **Uses:** the hero sheet (wave), empty states (idle/scanning) and AI-working states (reading/scanning/thinking). It is decorative (`aria-hidden`) unless given a label.
 
 ### AI Working
@@ -375,17 +375,30 @@ A 2px dashed outline (no paper) holding a mascot, one bold line saying what is m
 - **Pop:** 240ms `cubic-bezier(0.34, 1.56, 0.64, 1)`, one overshoot, for ticks and things appearing.
 - **Entrances:** 420ms rise from 6px on `cubic-bezier(0.16, 1, 0.3, 1)` (ease-out-expo), starting from visible, never from hidden.
 - **State transitions:** 200ms ease-out-expo; paper lift 300ms ease-out-expo.
-- **Reduced motion:** under `prefers-reduced-motion: reduce`, every animation and transition collapses to 0.01ms and a single iteration, so the mascot holds a still pose.
+- **Fit Facts printing:** on the one job being read (the Jobs detail panel and the Add job result), the score numeral ticks up over 600–700ms ease-out-expo, and the Fit Facts rows tick in top to bottom: 420ms each, 45ms apart, Total last (`FitFacts animate`, `CountUp`). Lists, packs and Home show still numbers. A changed score ticks from the old value, never from blank.
+- **Travelling markers:** the rail's active pill, the Jobs tab chip and the checklist's mango slip are each one element that moves to its new place (300ms ease-out-expo, no overshoot), always in a layer beneath the labels it passes. The rail pill moves on click, not when the route finishes loading.
+- **Celebrations:** paper-snip confetti (mango, calamansi, watermelon, ink; `celebrate()` in `src/lib/celebrate.ts`) only at real milestones: the setup checklist finished (once per workspace, from the mascot) and a job marked as applied (from the tick). Never for counts, streaks or repeat visits.
+- **Libraries:** Motion (`motion/react`) for layout and number motion, always inside `MotionProvider` (`reducedMotion="user"`). Proton (`proton-engine`) only inside `celebrate()`, loaded on the first celebration. CSS keyframes stay the tool for the pop, the rise and the mascot.
+- **Reduced motion:** under `prefers-reduced-motion: reduce`, every animation and transition collapses to 0.01ms and a single iteration, so the mascot holds a still pose. Numbers show their final value at once, travelling markers jump to their new place, and confetti does not run (nor in a hidden tab).
+
+### Landing page (marketing surface, `/`)
+The public landing page at `src/app/(site)/page.tsx` shares the app's pearl-and-ink palette but drops the paper material, at the user's request, while keeping its type, mango rule, verdicts, Fit Facts and mascot.
+- **Scope:** everything sits under a `.landing` wrapper that re-declares every token the page reads. The ground is clean pearl white (`36 20% 98.4%`) in both themes; the landing never goes dark or green, even when the app is in dark mode. Primary buttons are ink.
+- **Surfaces:** plain `bg-card` with a hairline `border-border` and the single `shadow-lift`. No `.paper`, `.paper-slip`, cut filters or tints. Keep containers few: the paste bar and one tabbed showcase panel. Everything else is text, lists and hairline rules on the page.
+- **Rhythm:** never a row of equal cards. Sections alternate an editorial heading column with an uneven content column (4/7 or 5/6 of 12).
+- **Job sources:** shown with each site's own icon (`public/sources/*.png`, 96px, in a white 36px tile with a hairline ring) beside its name, running as a slow infinite marquee (48s loop, two identical lists sliding -50%, faded edges) that pauses on hover; under reduced motion it is a still, wrapping list. A footer note says names and logos belong to their owners.
+- **Hero demo:** an annotated score, not a card. Text tabs switch three sample jobs; a giant M PLUS Rounded numeral counts to the score (ease-out-expo, instant under reduced motion) beside "out of 100" and the verdict chip; one sentence names the strongest part (calamansi ink) and biggest gap (watermelon ink); the six Fit Facts parts sit beside it as hairline rows with bars in fixed order and weights, the strongest bar calamansi, the gap bar watermelon, the rest ink. Sakto stands on the sources strip's top rule.
+- **Copy:** every sample is labelled as a sample, and claims match the code: 9 job sources, one reminder 5 business days after applying, APPLY at 75+ (and missing must-haves can lower a verdict), works offline without an AI key.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** give each screen exactly one mango `next` action and make every other action seaweed, outline or ghost.
+- **Do** give each screen exactly one mango `next` action and make every other action ink, outline or ghost.
 - **Do** build every new surface from paper: Card or `.paper` for sheets, `.paper-slip` for notes on a sheet, `.paper-flat` for anything that scrolls or fills the screen.
-- **Do** tint paper only to say what the sheet is about: calamansi for APPLY, found, tips and success; mango for REVIEW, applied and the next step; watermelon for interviewing and gaps; sea for offers. Leave everything else plain.
+- **Do** tint paper only to say what the sheet is about: calamansi for APPLY, found, tips and success; mango for REVIEW, applied and the next step; watermelon for interviewing and gaps; stone for offers. Leave everything else plain.
 - **Do** render Fit Facts at 10rem with all six rows in the fixed order (Skills 35, Role 25, Experience 15, Education 10, Location 10, Salary & other 5), showing "–" for missing data.
 - **Do** pair every verdict with its SVG shape and its word: APPLY solid, REVIEW half, SKIP outline.
-- **Do** keep the rail seaweed in both themes, and check every new surface, plain and tinted, in light and dark.
+- **Do** keep the rail ink in both themes, and check every new surface, plain and tinted, in light and dark.
 - **Do** drive the mascot by state only, and let its outline follow `--mascot-line`.
 - **Do** use the 240ms pop and the ease-out-expo entrance for motion, and make sure each one degrades under reduced motion.
 - **Do** write plain copy that claims only what the code does. AI progress never fakes completion.
@@ -400,5 +413,5 @@ A 2px dashed outline (no paper) holding a mascot, one bold line saying what is m
 - **Don't** signal a verdict by colour alone, or draw its mark with a text glyph.
 - **Don't** set body copy, buttons or data in M PLUS Rounded 1c. It is for headings, scores and dialog titles only.
 - **Don't** add eyebrow labels or kickers above page content. The page name lives in the header bar and the PageIntro is one sentence.
-- **Don't** use grey or blue SaaS styling in place of the seaweed-and-paper world.
+- **Don't** use cool grey or blue SaaS styling, or green-tinted neutrals, in place of the pearl-ink-and-paper world. Don't bring back the paper grain.
 - **Don't** apply this system to the resume PDF and print area (`#ats-resume-print-area`). That output is deliberately outside the design system and stays plain black on white for ATS parsing.

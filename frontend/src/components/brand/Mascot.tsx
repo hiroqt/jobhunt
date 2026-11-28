@@ -31,7 +31,7 @@ interface MascotProps {
   label?: string;
 }
 
-const INK = "hsl(159 35% 10%)"; // face: always dark on the white sheet
+const INK = "hsl(200 10% 9%)"; // face: always dark on the white sheet
 const LINE = "hsl(var(--mascot-line))"; // outline + limbs: flips with the theme
 
 const MascotSvg: React.FC<{ state: MascotState; size: number; className?: string }> = ({ state, size, className }) => {

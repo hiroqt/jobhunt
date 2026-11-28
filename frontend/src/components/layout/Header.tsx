@@ -28,13 +28,13 @@ import { PrivacyNoticeModal } from "@/components/layout/PrivacyNoticeModal";
 import { Mascot } from "@/components/brand/Mascot";
 import { Notification } from "@/types";
 import { getNotifications, markAllNotificationsRead, markNotificationRead, resetGuestSession } from "@/lib/api";
-import { notifyWorkspaceChanged } from "@/lib/events";
+import { notifyWorkspaceChanged, type AddJobPrefill } from "@/lib/events";
 import { parseServerDate } from "@/lib/dates";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { cn } from "@/lib/utils";
 
 const TITLES: Record<string, string> = {
-  "/": "Home",
+  "/app": "Home",
   "/searches": "Search jobs",
   "/jobs": "Jobs",
   "/resume": "Resume",
@@ -59,6 +59,7 @@ export const Header: React.FC = () => {
   const pathname = usePathname();
   const { openWizard, setChecklistHidden } = useOnboarding();
   const [addOpen, setAddOpen] = useState(false);
+  const [addPrefill, setAddPrefill] = useState<AddJobPrefill | null>(null);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -81,7 +82,11 @@ export const Header: React.FC = () => {
   useEffect(() => {
     loadNotifications();
     const t = setInterval(loadNotifications, 30000);
-    const openAdd = () => setAddOpen(true);
+    const openAdd = (e: Event) => {
+      const detail = (e as CustomEvent<AddJobPrefill | undefined>).detail;
+      setAddPrefill(detail ?? null);
+      setAddOpen(true);
+    };
     window.addEventListener("open-add-job", openAdd);
     return () => {
       clearInterval(t);
@@ -181,7 +186,7 @@ export const Header: React.FC = () => {
               <DropdownMenuItem
                 onSelect={() => {
                   setChecklistHidden(false);
-                  router.push("/");
+                  router.push("/app");
                 }}
                 className="gap-3"
               >
@@ -205,14 +210,14 @@ export const Header: React.FC = () => {
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <Button onClick={() => setAddOpen(true)} className="ml-1 px-4 sm:px-5" aria-label="Add a job by link or text">
+          <Button onClick={() => { setAddPrefill(null); setAddOpen(true); }} className="ml-1 px-4 sm:px-5" aria-label="Add a job by link or text">
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">Add job</span>
           </Button>
         </div>
       </header>
 
-      <JobCaptureModal isOpen={addOpen} onClose={() => setAddOpen(false)} onJobCreated={() => notifyWorkspaceChanged()} />
+      <JobCaptureModal isOpen={addOpen} initialUrl={addPrefill?.url} initialText={addPrefill?.text} onClose={() => { setAddOpen(false); setAddPrefill(null); }} onJobCreated={() => notifyWorkspaceChanged()} />
       <PrivacyNoticeModal isOpen={privacyOpen} onClose={() => setPrivacyOpen(false)} />
 
       <Dialog open={resetOpen} onOpenChange={(o) => !resetting && setResetOpen(o)}>

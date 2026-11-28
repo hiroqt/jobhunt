@@ -1,18 +1,70 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight01Icon as ArrowRight, Tick02Icon as Check } from "hugeicons-react";
 import { useOnboarding, ChecklistItem } from "@/context/OnboardingContext";
 import { Mascot } from "@/components/brand/Mascot";
+import { EASE_OUT_EXPO, MotionProvider } from "@/components/motion/MotionProvider";
 import { Button } from "@/components/ui/button";
+import { celebrate } from "@/lib/celebrate";
 import { cn } from "@/lib/utils";
+
+const CELEBRATED_KEY = "sakto_checklist_celebrated"; // sessionStorage: confetti once per workspace
 
 /** The getting-started checklist, packaged as Home's hero pack. */
 export const SetupPack: React.FC = () => {
   const { items, nextItem, doneCount, isComplete, profile, openWizard, setChecklistHidden } = useOnboarding();
   const first = profile?.full_name?.trim().split(" ")[0];
   const left = items.length - doneCount;
+  const sectionRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
+  const [slip, setSlip] = useState<{ y: number; h: number } | null>(null);
+
+  // Measure where the next step sits (its settled layout, not mid-move) so the slip can travel there.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const measure = () => {
+      const row = list.querySelector<HTMLElement>("[data-next]");
+      const next = row ? { y: row.offsetTop, h: row.offsetHeight } : null;
+      setSlip((prev) => (prev && next && prev.y === next.y && prev.h === next.h ? prev : next));
+    };
+    measure();
+    // Rows trade height when the next step changes (one shrinks, one grows), so the list's own
+    // size can stay the same: watch every row, and measure again once the frame has settled.
+    const raf = requestAnimationFrame(measure);
+    const ro = new ResizeObserver(measure);
+    // border-box: a row trading padding keeps the same content box, which the default would miss.
+    ro.observe(list, { box: "border-box" });
+    list.querySelectorAll("li").forEach((li) => ro.observe(li, { box: "border-box" }));
+    document.fonts?.ready.then(measure).catch(() => {});
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [nextItem?.id]);
+
+  // Finishing setup is a real milestone: paper confetti from the mascot, once.
+  useEffect(() => {
+    if (!isComplete) return;
+    try {
+      if (window.sessionStorage.getItem(CELEBRATED_KEY)) return;
+    } catch {
+      return;
+    }
+    const t = window.setTimeout(() => {
+      try {
+        window.sessionStorage.setItem(CELEBRATED_KEY, "1");
+      } catch {}
+      const mascots = sectionRef.current?.querySelectorAll(".mascot") ?? [];
+      const visible = Array.from(mascots).find((m) => m.getBoundingClientRect().width > 0) ?? null;
+      void celebrate(visible);
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [isComplete]);
 
   const headline = isComplete
     ? `You finished the checklist${first ? `, ${first}` : ""}!`
@@ -46,7 +98,7 @@ export const SetupPack: React.FC = () => {
   }
 
   return (
-    <section aria-labelledby="setup-title" className="paper">
+    <section ref={sectionRef} aria-labelledby="setup-title" className="paper">
       <button
         type="button"
         onClick={() => setChecklistHidden(true)}
@@ -81,43 +133,72 @@ export const SetupPack: React.FC = () => {
             ))}
           </div>
 
-          <ol className="mt-3 space-y-1">
-            {items.map((item, idx) => {
-              const isNext = nextItem?.id === item.id;
-              return (
-                <li
-                  key={item.id}
-                  className={cn(
-                    "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-3 py-1.5 transition-colors",
-                    isNext && "paper-slip paper-mango my-1.5 py-2.5"
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-extrabold tabular",
-                      item.done && "animate-pop bg-cala text-[hsl(96_70%_12%)]",
-                      isNext && "bg-mango text-mango-ink",
-                      !item.done && !isNext && "ring-2 ring-inset ring-border text-muted-foreground"
-                    )}
-                  >
-                    {item.done ? <Check className="h-4 w-4" strokeWidth={3} /> : idx + 1}
-                  </span>
-                  <span className="min-w-[10rem] flex-1">
-                    <span
+          <MotionProvider>
+            {/* The mango slip is one sheet under the list that moves to whichever step is next.
+                It lives in its own layer below every row, so it never covers a label on the way. */}
+            <div ref={listRef} className="relative isolate mt-3">
+              {slip && (
+                <motion.span
+                  aria-hidden="true"
+                  className="paper-slip paper-mango pointer-events-none"
+                  // Reduced motion: placed directly, not animated, so a re-measure can never be
+                  // overtaken by a zero-length animation still holding the old target.
+                  style={{
+                    position: "absolute",
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    zIndex: -1,
+                    ...(reduceMotion ? { y: slip.y, height: slip.h } : null),
+                  }}
+                  initial={false}
+                  animate={reduceMotion ? undefined : { y: slip.y, height: slip.h }}
+                  transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
+                />
+              )}
+              <ol className="space-y-1">
+                {items.map((item, idx) => {
+                  const isNext = nextItem?.id === item.id;
+                  return (
+                    <motion.li
+                      key={item.id}
+                      layout="position"
+                      data-next={isNext || undefined}
                       className={cn(
-                        "block text-[15px] font-bold",
-                        item.done ? "text-muted-foreground line-through decoration-2" : "text-foreground"
+                        "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-3 py-1.5",
+                        isNext && "my-1.5 py-2.5"
                       )}
                     >
-                      {item.label}
-                    </span>
-                    {isNext && <span className="mt-0.5 block text-[13px] text-mango-ink/80 dark:text-foreground/70">{item.hint}</span>}
-                  </span>
-                  {isNext && <div className="ml-10 sm:ml-0">{ctaFor(item)}</div>}
-                </li>
-              );
-            })}
-          </ol>
+                      <span
+                        className={cn(
+                          "grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-extrabold tabular",
+                          item.done && "animate-pop bg-cala text-[hsl(96_70%_12%)]",
+                          isNext && "bg-mango text-mango-ink",
+                          !item.done && !isNext && "ring-2 ring-inset ring-border text-muted-foreground"
+                        )}
+                      >
+                        {item.done ? <Check className="h-4 w-4" strokeWidth={3} /> : idx + 1}
+                      </span>
+                      <span className="min-w-[10rem] flex-1">
+                        <span
+                          className={cn(
+                            "block text-[15px] font-bold",
+                            item.done ? "text-muted-foreground line-through decoration-2" : "text-foreground"
+                          )}
+                        >
+                          {item.label}
+                        </span>
+                        {isNext && (
+                          <span className="animate-rise mt-0.5 block text-[13px] text-mango-ink/80 dark:text-foreground/70">{item.hint}</span>
+                        )}
+                      </span>
+                      {isNext && <div className="animate-rise ml-10 sm:ml-0">{ctaFor(item)}</div>}
+                    </motion.li>
+                  );
+                })}
+              </ol>
+            </div>
+          </MotionProvider>
 
           <button
             type="button"

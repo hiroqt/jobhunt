@@ -13,7 +13,7 @@ import {
 } from "hugeicons-react";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { uploadResume, updateCandidateProfile } from "@/lib/api";
-import { notifyWorkspaceChanged } from "@/lib/events";
+import { hasPendingJob, notifyWorkspaceChanged } from "@/lib/events";
 import { Mascot, MascotState } from "@/components/brand/Mascot";
 import { AiWorking } from "@/components/brand/AiWorking";
 import { Button } from "@/components/ui/button";
@@ -220,6 +220,8 @@ export const SetupWizard: React.FC = () => {
   }${workTypes[0] ? `&work=${encodeURIComponent(workTypes[0])}` : ""}`;
 
   const resumeReady = skillsFound.length > 0;
+  // A job pasted on the landing page waits for setup; PendingJobLauncher opens it after.
+  const pendingJob = step === "done" && hasPendingJob();
 
   function pickFile(f: File | null | undefined) {
     if (!f) return;
@@ -537,7 +539,24 @@ export const SetupWizard: React.FC = () => {
                 </div>
               )}
 
-              {step === "done" && (
+              {step === "done" && pendingJob && (
+                <div key="done-pending" className="animate-rise space-y-6">
+                  <h2 className="font-display text-3xl text-foreground">Now, the job you pasted</h2>
+                  <p className="text-base text-muted-foreground">
+                    Your profile is ready, so its fit score will mean something. We'll open it for you.
+                  </p>
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <Button variant="next" size="lg" onClick={() => finish()}>
+                      Check my fit <ArrowRight className="h-5 w-5" />
+                    </Button>
+                    <Button variant="outline" size="lg" onClick={() => finish(searchHref)}>
+                      Search for more jobs
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {step === "done" && !pendingJob && (
                 <div key="done" className="animate-rise space-y-6">
                   <h2 className="font-display text-3xl text-foreground">Next: find your first jobs</h2>
                   <p className="text-base text-muted-foreground">
@@ -550,7 +569,7 @@ export const SetupWizard: React.FC = () => {
                       Find jobs{roles[0] ? ` for ${roles[0].length > 26 ? "this role" : roles[0]}` : ""}
                       <ArrowRight className="h-5 w-5" />
                     </Button>
-                    <Button variant="outline" size="lg" onClick={() => finish("/")}>
+                    <Button variant="outline" size="lg" onClick={() => finish("/app")}>
                       Go to Home
                     </Button>
                   </div>

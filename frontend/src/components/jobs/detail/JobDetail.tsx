@@ -22,6 +22,7 @@ import { Job, LinkVerificationResponse, MatchBreakdown, MatchResult } from "@/ty
 import { FitFacts } from "@/components/brand/FitFacts";
 import { VerdictChip, Verdict } from "@/components/brand/VerdictChip";
 import { Spinner } from "@/components/brand/Spinner";
+import { CountUp } from "@/components/motion/CountUp";
 import { Button } from "@/components/ui/button";
 import { openCoverLetterStudio } from "@/lib/events";
 import { sourceName } from "@/lib/sources";
@@ -267,7 +268,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-5 gap-y-4 sm:gap-x-8">
           <div className="col-start-1 row-start-1 min-w-0">
             <p className="font-display text-[3.4rem] leading-[0.9] text-foreground tabular sm:text-[4.5rem]">
-              {roundedScore ?? "–"}
+              <CountUp value={roundedScore} />
               <span className="ml-1 font-sans text-base font-bold text-muted-foreground">/100</span>
             </p>
             <p className="mt-1.5 text-[13px] font-bold text-muted-foreground">Fit score</p>
@@ -279,6 +280,7 @@ export const JobDetail: React.FC<JobDetailProps> = ({
           <FitFacts
             breakdown={analysis?.breakdown}
             score={roundedScore}
+            animate
             className="col-start-2 row-start-1 self-start sm:row-span-2"
           />
 

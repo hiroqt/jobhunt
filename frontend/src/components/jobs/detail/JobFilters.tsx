@@ -6,8 +6,10 @@ import {
   FilterHorizontalIcon as FilterIcon,
   ArrowDown01Icon as ChevronDown,
 } from "hugeicons-react";
+import { motion } from "motion/react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { MotionProvider } from "@/components/motion/MotionProvider";
 import { cn } from "@/lib/utils";
 import { LOCATION_OPTIONS, PSOC_OPTIONS, SOURCE_OPTIONS, VERDICT_OPTIONS, WORKPLACE_OPTIONS } from "./format";
 
@@ -114,28 +116,37 @@ export const JobFilters: React.FC<JobFiltersProps> = ({
         </form>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Show" className="flex w-full rounded-full bg-muted p-1 sm:w-auto">
-            {TABS.map((t) => {
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  title={t.title}
-                  aria-pressed={active}
-                  onClick={() => onTabChange(t.id)}
-                  className={cn(
-                    "h-9 flex-1 whitespace-nowrap rounded-full px-4 text-[13px] font-bold transition-[background-color,color,box-shadow] duration-200 ease-out-expo sm:flex-none",
-                    active
-                      ? "bg-card text-foreground shadow-[0_2px_8px_-2px_hsl(var(--foreground)/0.18)]"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
-          </div>
+          <MotionProvider>
+            <div role="group" aria-label="Show" className="isolate flex w-full rounded-full bg-muted p-1 sm:w-auto">
+              {TABS.map((t) => {
+                const active = tab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    title={t.title}
+                    aria-pressed={active}
+                    onClick={() => onTabChange(t.id)}
+                    className={cn(
+                      "relative h-9 flex-1 whitespace-nowrap rounded-full px-4 text-[13px] font-bold transition-colors duration-200 ease-out-expo sm:flex-none",
+                      active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {/* The white chip slides to the chosen tab, so the switch reads as one move. */}
+                    {active && (
+                      <motion.span
+                        layoutId="jobs-tab-chip"
+                        aria-hidden="true"
+                        className="absolute inset-0 -z-10 bg-card shadow-[0_2px_8px_-2px_hsl(var(--foreground)/0.18)]"
+                        style={{ borderRadius: 999 }} // in style so Motion keeps the ends round while the width changes
+                      />
+                    )}
+                    <span className="relative">{t.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </MotionProvider>
 
           <Button
             type="button"

@@ -1,324 +1,255 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  DashboardSquare01Icon as LayoutDashboard,
-  Compass01Icon as Compass,
-  ChartRadarIcon as Radar,
+  Home03Icon as HomeIcon,
+  Search01Icon as SearchIcon,
   Briefcase01Icon as Briefcase,
-  Mortarboard01Icon as GraduationCap,
   File01Icon as FileText,
-  UserCheck01Icon as UserCheck,
-  Menu01Icon as Menu,
+  Mail01Icon as Mail,
+  Mortarboard01Icon as GraduationCap,
+  UserCircleIcon as UserIcon,
+  BotIcon as Bot,
   Cancel01Icon as X,
-  ArrowRight01Icon as ChevronRight,
-  Shield01Icon as Shield,
-  BookOpen01Icon as BookOpen,
-  BotIcon as Bot
 } from "hugeicons-react";
-import { CandidateProfile, DashboardOverview, Job } from "@/types";
-import { getCandidateProfile, getDashboardOverview } from "@/lib/api";
+import { Job } from "@/types";
 import { CoverLetterSidebar } from "@/components/jobs/CoverLetterSidebar";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { AppLogo } from "@/components/layout/AppLogo";
-import { PrivacyNoticeModal } from "@/components/layout/PrivacyNoticeModal";
-import { GuidelinesModal } from "@/components/layout/GuidelinesModal";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { TikTokIcon, GitHubIcon } from "@/components/layout/SocialIcons";
 import { cn } from "@/lib/utils";
 
+type Flavour = "home" | "find" | "apply" | "prepare" | "settings";
+
+interface NavItem {
+  name: string;
+  href?: string;
+  action?: "cover-letters";
+  icon: React.ElementType;
+}
+
+const GROUPS: { label?: string; flavour: Flavour; items: NavItem[] }[] = [
+  { flavour: "home", items: [{ name: "Home", href: "/", icon: HomeIcon }] },
+  {
+    label: "Find",
+    flavour: "find",
+    items: [
+      { name: "Search jobs", href: "/searches", icon: SearchIcon },
+      { name: "Jobs", href: "/jobs", icon: Briefcase },
+    ],
+  },
+  {
+    label: "Apply",
+    flavour: "apply",
+    items: [
+      { name: "Resume", href: "/resume", icon: FileText },
+      { name: "Cover letters", action: "cover-letters", icon: Mail },
+    ],
+  },
+  {
+    label: "Prepare",
+    flavour: "prepare",
+    items: [{ name: "Interview prep", href: "/prep", icon: GraduationCap }],
+  },
+  {
+    label: "Settings",
+    flavour: "settings",
+    items: [
+      { name: "Profile", href: "/profile", icon: UserIcon },
+      { name: "AI agents", href: "/mcp", icon: Bot },
+    ],
+  },
+];
+
+const TILE: Record<Flavour, { idle: string; active: string }> = {
+  home: { idle: "text-mango", active: "bg-mango text-mango-ink" },
+  find: { idle: "text-cala", active: "bg-cala text-[hsl(96_70%_12%)]" },
+  apply: { idle: "text-mango", active: "bg-mango text-mango-ink" },
+  prepare: { idle: "text-melon", active: "bg-melon text-[hsl(357_70%_14%)]" },
+  settings: { idle: "text-rail-muted", active: "bg-rail-foreground text-rail" },
+};
+
 export const Sidebar: React.FC = () => {
   const pathname = usePathname();
-  const { startTour } = useOnboarding();
-  const [profile, setProfile] = useState<CandidateProfile | null>(null);
-  const [overview, setOverview] = useState<DashboardOverview | null>(null);
+  const { profile } = useOnboarding();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [privacyOpen, setPrivacyOpen] = useState(false);
 
-  // Curated Cover Letter Studio Drawer State
-  const [coverLetterSidebarOpen, setCoverLetterSidebarOpen] = useState(false);
+  const [coverLetterOpen, setCoverLetterOpen] = useState(false);
   const [coverLetterJob, setCoverLetterJob] = useState<Job | null>(null);
   const [coverLetterUrl, setCoverLetterUrl] = useState<string>("");
 
   useEffect(() => {
-    const handleOpenStudio = (e: any) => {
-      const detail = e.detail || {};
-      if (detail.job) setCoverLetterJob(detail.job);
-      if (detail.url) setCoverLetterUrl(detail.url);
-      setCoverLetterSidebarOpen(true);
+    const openStudio = (e: Event) => {
+      // Each open starts from what the caller passed, so an old job never lingers.
+      const detail = (e as CustomEvent).detail || {};
+      setCoverLetterJob(detail.job ?? null);
+      setCoverLetterUrl(detail.url ?? "");
+      setCoverLetterOpen(true);
     };
-    window.addEventListener("open-cover-letter-studio", handleOpenStudio);
-    return () => window.removeEventListener("open-cover-letter-studio", handleOpenStudio);
+    const openNav = () => setMobileOpen(true);
+    window.addEventListener("open-cover-letter-studio", openStudio);
+    window.addEventListener("open-mobile-nav", openNav);
+    return () => {
+      window.removeEventListener("open-cover-letter-studio", openStudio);
+      window.removeEventListener("open-mobile-nav", openNav);
+    };
   }, []);
 
-  useEffect(() => {
-    // Load candidate profile
-    getCandidateProfile()
-      .then(setProfile)
-      .catch(() => {});
-
-    // Load overview
-    getDashboardOverview()
-      .then(setOverview)
-      .catch(() => {});
-  }, [pathname]);
-
-  // Re-fetch profile when saved from the profile page
-  useEffect(() => {
-    const handleProfileUpdate = () => {
-      getCandidateProfile()
-        .then(setProfile)
-        .catch(() => {});
-    };
-    window.addEventListener("profile-updated", handleProfileUpdate);
-    return () => window.removeEventListener("profile-updated", handleProfileUpdate);
-  }, []);
+  useEffect(() => setMobileOpen(false), [pathname]);
 
   useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMobileOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileOpen]);
 
-  const navItems = [
-    {
-      name: "Dashboard",
-      href: "/",
-      icon: LayoutDashboard,
-      badge: null,
-    },
-    {
-      name: "Discover a Job",
-      href: "/searches",
-      icon: Radar,
-      badge: null,
-    },
-    {
-      name: "Job Explorer",
-      href: "/jobs",
-      icon: Briefcase,
-      badge: null,
-    },
-    {
-      name: "ATS Resume Studio",
-      href: "/resume",
-      icon: FileText,
-      badge: null,
-    },
-    {
-      name: "AI Prep Studio",
-      href: "/prep",
-      icon: GraduationCap,
-      badge: null,
-    },
-    {
-      name: "Candidate Profile",
-      href: "/profile",
-      icon: UserCheck,
-      badge: null,
-    },
-    {
-      name: "AI Agents (MCP)",
-      href: "/mcp",
-      icon: Bot,
-      badge: null,
-    },
-  ];
+  const name = profile?.full_name?.trim();
+  const skills = profile?.skills.length ?? 0;
 
-  const sidebarContent = (
-    <div className="flex flex-col h-full bg-card border-r border-border select-none">
-      {/* Brand Header */}
-      <div className="p-5 border-b border-border flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-3 group">
+  const content = (
+    <div className="flex h-full flex-col bg-rail text-rail-foreground">
+      <div className="flex items-center justify-between px-5 pb-4 pt-5">
+        <Link href="/" className="flex items-center gap-2.5 rounded-xl focus-visible:ring-offset-rail">
           <AppLogo size="md" />
-          <div>
-            <h1 className="font-bold text-base tracking-tight text-foreground group-hover:text-primary transition-colors capitalize">
-              sakto ka
-            </h1>
-            <p className="text-[11px] text-muted-foreground font-medium">
-              Career Intelligence System
-            </p>
-          </div>
+          <span className="font-display text-[1.45rem] leading-none text-mango">sakto ka</span>
         </Link>
         {mobileOpen && (
-          <Button
-            variant="ghost"
-            size="icon"
+          <button
+            type="button"
             onClick={() => setMobileOpen(false)}
-            aria-label="Close navigation menu"
-            className="md:hidden text-muted-foreground hover:text-foreground"
+            aria-label="Close menu"
+            className="grid h-9 w-9 place-items-center rounded-full text-rail-foreground hover:bg-rail-raised md:hidden"
           >
-            <X className="w-5 h-5" />
-          </Button>
+            <X className="h-5 w-5" />
+          </button>
         )}
       </div>
 
-      {/* Navigation Menu */}
-      <nav
-        aria-label="Main Navigation"
-        className="flex-1 py-5 px-3.5 space-y-1.5 overflow-y-auto"
-      >
-        {navItems.map((item) => {
-          const isActive = pathname === item.href;
-          const Icon = item.icon;
-
-          return (
-            <Link
-              key={item.name}
-              href={item.href}
-              aria-current={isActive ? "page" : undefined}
-              className={cn(
-                "flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors",
-                isActive
-                  ? "bg-secondary text-foreground font-semibold shadow-sm"
-                  : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
-              )}
-            >
-              <div className="flex items-center gap-3">
-                <Icon
-                  className={cn(
-                    "w-4 h-4 transition-colors",
-                    isActive ? "text-foreground" : "text-muted-foreground"
-                  )}
-                  aria-hidden="true"
-                />
-                <span>{item.name}</span>
-              </div>
-              {item.badge && (
-                <Badge
-                  variant={isActive ? "default" : "secondary"}
-                  className="text-xs px-2 py-0 font-mono"
-                >
-                  {item.badge}
-                </Badge>
-              )}
-            </Link>
-          );
-        })}
-
-        {/* Curated Cover Letter Studio Trigger */}
-        <button
-          type="button"
-          onClick={() => {
-            setCoverLetterSidebarOpen(true);
-            setMobileOpen(false);
-          }}
-          className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors group text-left cursor-pointer"
-        >
-          <div className="flex items-center gap-3">
-            <FileText className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
-            <span>Cover Letter Studio</span>
+      <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 pb-4 pt-1">
+        {GROUPS.map((group) => (
+          <div key={group.flavour}>
+            {group.label && (
+              <p className="px-3 pb-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-rail-muted">
+                {group.label}
+              </p>
+            )}
+            <ul className="space-y-0.5">
+              {group.items.map((item) => {
+                const active = item.href ? (item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)) : false;
+                const Icon = item.icon;
+                const inner = (
+                  <>
+                    <span
+                      className={cn(
+                        "grid h-8 w-8 place-items-center rounded-[10px] transition-colors duration-200",
+                        active ? TILE[group.flavour].active : cn("bg-rail-raised/0", TILE[group.flavour].idle)
+                      )}
+                    >
+                      <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                    </span>
+                    <span>{item.name}</span>
+                  </>
+                );
+                const cls = cn(
+                  "flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-[15px] font-semibold transition-colors duration-200 focus-visible:ring-offset-rail",
+                  active ? "bg-rail-raised text-white" : "text-rail-foreground/85 hover:bg-rail-raised/60 hover:text-white"
+                );
+                return (
+                  <li key={item.name}>
+                    {item.href ? (
+                      <Link href={item.href} aria-current={active ? "page" : undefined} className={cls}>
+                        {inner}
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        className={cls}
+                        onClick={() => {
+                          setCoverLetterJob(null);
+                          setCoverLetterUrl("");
+                          setCoverLetterOpen(true);
+                          setMobileOpen(false);
+                        }}
+                      >
+                        {inner}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           </div>
-          <Badge
-            variant="secondary"
-            className="text-xs px-2 py-0 font-mono"
-          >
-            NEW
-          </Badge>
-        </button>
+        ))}
       </nav>
 
-      {/* Bottom Profile / Quick Status Footer */}
-      <div className="p-4 border-t border-border bg-card space-y-2.5">
+      <div className="space-y-3 border-t border-rail-raised px-4 py-4">
         <Link
           href="/profile"
-          aria-label="View Candidate Profile"
-          className="bg-background hover:bg-accent border border-border rounded-lg p-3 flex items-center justify-between gap-3 transition-colors group block"
+          className="flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-rail-raised focus-visible:ring-offset-rail"
         >
-          <div className="min-w-0 space-y-0.5">
-            <p className="text-sm font-semibold text-foreground truncate">
-              {profile?.full_name || "Configure Profile"}
-            </p>
-            <p className="text-xs text-muted-foreground truncate">
-              {profile?.skills && profile.skills.length > 0
-                ? `${profile.skills.length} skills verified`
-                : "Add profile details"}
-            </p>
-          </div>
-          <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors shrink-0" />
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-rail-raised font-display text-sm text-mango">
+            {name ? name.charAt(0).toUpperCase() : "?"}
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-bold text-white">{name || "Your profile"}</span>
+            <span className="block truncate text-xs text-rail-muted">
+              {skills ? `${skills} skills on file` : name ? "Add your skills" : "Not set up yet"}
+            </span>
+          </span>
         </Link>
 
-        {/* Guidelines, Walkthrough & Privacy Notice Quick Links */}
-        <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-border/50">
-          <button
-            type="button"
-            onClick={startTour}
-            className="w-full flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-md border border-border/80 bg-background hover:bg-muted text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
-            title="Start Step-by-Step Walkthrough"
-          >
-            <Compass className="w-3 h-3 text-indigo-500 shrink-0" />
-            <span className="truncate">Tour</span>
-          </button>
-          <GuidelinesModal
-            customTrigger={
-              <button
-                type="button"
-                className="w-full flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-md border border-border/80 bg-background hover:bg-muted text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
-                title="Guidelines & Best Practices"
-              >
-                <BookOpen className="w-3 h-3 text-primary shrink-0" />
-                <span className="truncate">Guide</span>
-              </button>
-            }
-          />
-          <button
-            type="button"
-            onClick={() => setPrivacyOpen(true)}
-            className="w-full flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-md border border-border/80 bg-background hover:bg-muted text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
-            title="Privacy Notice"
-          >
-            <Shield className="w-3 h-3 text-emerald-500 shrink-0" />
-            <span className="truncate">Privacy</span>
-          </button>
+        <div className="flex items-center justify-between px-2 text-xs font-semibold text-rail-muted">
+          <span>Theme</span>
+          <ThemeToggle tone="rail" />
         </div>
 
-        <div className="flex items-center justify-between px-1 pt-1 text-xs text-muted-foreground">
-          <span>Theme Mode</span>
-          <ThemeToggle />
-        </div>
+        <iframe
+          src="https://appbuildersph.com/embed/apps/sakto-ka"
+          title="Vote for sakto ka on App Builders PH"
+          width="320"
+          height="72"
+          style={{ border: 0 }}
+          className="w-full max-w-full rounded-lg"
+          loading="lazy"
+          scrolling="no"
+        />
 
-        {/* App Builders PH Embed */}
-        <div className="pt-2 border-t border-border/50 flex justify-center items-center">
-          <iframe
-            src="https://appbuildersph.com/embed/apps/sakto-ka"
-            title="Sakto Ka votes on App Builders PH"
-            width="320"
-            height="72"
-            style={{ border: 0 }}
-            className="w-full max-w-full rounded-md"
-            loading="lazy"
-            scrolling="no"
-          />
-        </div>
-
-        {/* Creator Attribution */}
-        <div className="pt-2 border-t border-border/50 text-center space-y-1">
-          <div className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
-            <span>Created by</span>
+        <div className="flex items-center justify-between gap-2 px-2 text-xs text-rail-muted">
+          <span>
+            Made by{" "}
             <a
               href="https://github.com/hiroqt"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-medium text-foreground hover:text-primary transition-colors"
+              className="font-bold text-rail-foreground underline-offset-2 hover:underline"
             >
-              <GitHubIcon className="w-3 h-3 text-foreground shrink-0" />
-              <span>hiroqt / Arnel Baylon</span>
+              Arnel Baylon
             </a>
-          </div>
-          <div className="flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
-            <span>TikTok:</span>
+          </span>
+          <span className="flex items-center gap-1">
+            <a
+              href="https://github.com/hiroqt"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="GitHub: @hiroqt"
+              className="grid h-7 w-7 place-items-center rounded-full hover:bg-rail-raised hover:text-white"
+            >
+              <GitHubIcon className="h-3.5 w-3.5" />
+            </a>
             <a
               href="https://www.tiktok.com/@yheelllls"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-medium text-foreground hover:text-primary transition-colors"
+              aria-label="TikTok: @yheelllls"
+              className="grid h-7 w-7 place-items-center rounded-full hover:bg-rail-raised hover:text-white"
             >
-              <TikTokIcon className="w-3 h-3 shrink-0" />
-              <span>@yheelllls</span>
+              <TikTokIcon className="h-3.5 w-3.5" />
             </a>
-          </div>
+          </span>
         </div>
       </div>
     </div>
@@ -326,52 +257,24 @@ export const Sidebar: React.FC = () => {
 
   return (
     <>
-      <PrivacyNoticeModal
-        isOpen={privacyOpen}
-        onClose={() => setPrivacyOpen(false)}
-      />
-      {/* Mobile Menu Trigger Button */}
-      <div className="md:hidden fixed top-3 left-3 z-40">
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={() => setMobileOpen(true)}
-          aria-label="Open navigation menu"
-          aria-expanded={mobileOpen}
-          className="h-9 w-9 border-border bg-card text-foreground shadow-sm"
-        >
-          <Menu className="w-4 h-4" />
-        </Button>
-      </div>
+      <aside className="sticky top-0 z-30 hidden h-screen w-64 shrink-0 border-r border-rail-raised md:flex md:flex-col">{content}</aside>
 
-      {/* Desktop Sticky Sidebar */}
-      <aside className="hidden md:flex w-64 h-screen sticky top-0 shrink-0 z-30">
-        {sidebarContent}
-      </aside>
-
-      {/* Mobile Slide-Over Drawer */}
       {mobileOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Navigation Menu"
-          className="fixed inset-0 z-50 md:hidden flex"
-        >
+        <div role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-50 flex md:hidden">
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+            className="fixed inset-0 bg-[hsl(162_47%_5%/0.55)] animate-in fade-in duration-200"
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative w-72 max-w-[85vw] h-full shadow-2xl z-10 animate-in slide-in-from-left duration-200 overflow-y-auto">
-            {sidebarContent}
+          <div className="relative z-10 h-full w-72 max-w-[85vw] overflow-y-auto shadow-2xl animate-in slide-in-from-left duration-300">
+            {content}
           </div>
         </div>
       )}
 
-      {/* Slide-Over Curated Cover Letter Studio Drawer */}
       <CoverLetterSidebar
-        isOpen={coverLetterSidebarOpen}
-        onClose={() => setCoverLetterSidebarOpen(false)}
+        isOpen={coverLetterOpen}
+        onClose={() => setCoverLetterOpen(false)}
         initialJob={coverLetterJob}
         initialUrl={coverLetterUrl}
       />

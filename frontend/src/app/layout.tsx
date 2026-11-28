@@ -1,18 +1,26 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
+import { Figtree, M_PLUS_Rounded_1c, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { OnboardingProvider } from "@/context/OnboardingContext";
-import { TourGuide } from "@/components/layout/TourGuide";
+import { SetupWizard } from "@/components/onboarding/SetupWizard";
+import { PaperDefs } from "@/components/brand/PaperDefs";
 import { Analytics } from "@vercel/analytics/next";
 
-const sansFont = Plus_Jakarta_Sans({
+const sansFont = Figtree({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700", "800", "900"],
+});
+
+const displayFont = M_PLUS_Rounded_1c({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
+  weight: ["800"],
 });
 
 const monoFont = JetBrains_Mono({
@@ -23,8 +31,8 @@ const monoFont = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "sakto ka — Career Application & Interview Management",
-  description: "Career management platform for tracking applications, qualifying job fit, and acing technical interviews.",
+  title: "sakto ka — find jobs that fit you",
+  description: "Find jobs, see exactly how well you fit each one, tailor your resume, and prepare for interviews. Free, no account needed.",
   icons: {
     icon: [
       { url: "/job_hunt.png", type: "image/png" },
@@ -44,7 +52,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${sansFont.variable} ${monoFont.variable}`}
+      className={`${sansFont.variable} ${displayFont.variable} ${monoFont.variable}`}
     >
       <head>
         <script
@@ -71,27 +79,28 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="bg-background text-foreground flex min-h-screen antialiased font-sans selection:bg-zinc-700 selection:text-zinc-100 dark:selection:bg-zinc-700 dark:selection:text-zinc-100">
+      <body className="flex min-h-screen bg-background font-sans text-foreground antialiased">
+        <PaperDefs />
         <ThemeProvider>
           <OnboardingProvider>
             <a
               href="#main-content"
-              className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2.5 focus:bg-primary focus:text-primary-foreground focus:rounded-lg focus:shadow-xl focus:font-semibold focus:text-sm"
+              className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-primary focus:px-5 focus:py-2.5 focus:text-sm focus:font-bold focus:text-primary-foreground"
             >
               Skip to main content
             </a>
             <Sidebar />
-            <div className="flex-1 flex flex-col min-w-0">
+            <div className="flex min-w-0 flex-1 flex-col">
               <Header />
               <main
                 id="main-content"
                 tabIndex={-1}
-                className="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto outline-none"
+                className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8"
               >
                 {children}
               </main>
             </div>
-            <TourGuide />
+            <SetupWizard />
           </OnboardingProvider>
         </ThemeProvider>
         <Analytics />

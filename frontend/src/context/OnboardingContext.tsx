@@ -1,447 +1,247 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
-import { useRouter, usePathname } from "next/navigation";
-import {
-  UserCheck01Icon as UserCheck,
-  ChartRadarIcon as Radar,
-  Briefcase01Icon as Briefcase,
-  Mortarboard01Icon as GraduationCap,
-  File01Icon as FileText,
-  Rocket01Icon as Rocket
-} from "hugeicons-react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { CandidateProfile } from "@/types";
+import { getCandidateProfile, getJobs } from "@/lib/api";
+import type { LocalChecklistStep } from "@/lib/events";
 
-export const ONBOARDING_STORAGE_KEY = "sakto_ka_onboarding_v4_completed";
+/**
+ * Onboarding = a short setup wizard, then a getting-started checklist that ticks
+ * itself off from real data. Workspace data lives in a per-tab session that the
+ * server wipes after an hour idle, so all flags here are session-scoped and the
+ * wizard is re-offered whenever the workspace comes back empty.
+ */
 
-export interface OnboardingStep {
-  id: string;
-  stepNumber: number; // 0 for welcome, 1-5 for pages
-  title: string;
-  subtitle: string;
-  badge: string;
-  icon: React.ElementType;
-  accentColor: string;
-  targetPath: string;
-  targetSelector?: string;
-  targetSelectors?: string[];
-  indicatorText: string;
-  actionInstruction: string;
-  highlights: {
-    title: string;
-    description: string;
-  }[];
-  proTip: string;
+export type ChecklistId = "resume" | "role" | "search" | "fit" | "tailor";
+
+export interface ChecklistItem {
+  id: ChecklistId;
+  label: string;
+  hint: string;
+  href: string;
+  cta: string;
+  done: boolean;
 }
 
-export const ONBOARDING_STEPS: OnboardingStep[] = [
-  {
-    id: "welcome",
-    stepNumber: 0,
-    title: "Welcome to sakto ka",
-    subtitle:
-      "An end-to-end Career Intelligence System engineered to automate discovery, qualify job fit, and prepare you for technical interviews.",
-    badge: "Welcome Tour",
-    icon: Rocket,
-    accentColor: "text-primary",
-    targetPath: "/",
-    indicatorText: "Begin the 1-minute guided interactive walkthrough",
-    actionInstruction: "Click 'Start Guided Walkthrough' below to explore step-by-step",
-    highlights: [
-      {
-        title: "Automated Job Radar",
-        description: "Scans LinkedIn, Indeed, JobStreet PH, Kalibrr, and RemoteOK for active tech roles.",
-      },
-      {
-        title: "AI Fit Scoring (0–100%)",
-        description: "Instantly checks your skills against role requirements and detects expired links.",
-      },
-      {
-        title: "STAR Prep & ATS Resume",
-        description: "Generates role-specific behavioral answers and pixel-perfect 1-page ATS PDF resumes.",
-      },
-    ],
-    proTip: "You can skip any step or exit the tour anytime.",
-  },
-  {
-    id: "profile",
-    stepNumber: 1,
-    title: "1. Configure Candidate Profile",
-    subtitle:
-      "Upload your resume and choose an AI Extraction Model to automatically populate your verified technical skills.",
-    badge: "Step 1 of 5",
-    icon: UserCheck,
-    accentColor: "text-blue-500",
-    targetPath: "/profile",
-    targetSelector: "#tour-profile-resume",
-    targetSelectors: ["#tour-profile-dropzone", "#tour-profile-model-select"],
-    indicatorText: "Upload Zone (Left) & Extraction Model Selector (Right)",
-    actionInstruction: "1️⃣ Drop your PDF/TXT resume in the box, 2️⃣ select an Extraction Model (e.g. OpenRouter Free), and 3️⃣ click 'Auto-Populate Profile'",
-    highlights: [
-      {
-        title: "1. Upload Resume Dropzone",
-        description: "Click to select a PDF/TXT resume or paste plain text into the box on the left.",
-      },
-      {
-        title: "2. AI Extraction Model Selection",
-        description: "Choose your preferred LLM provider (OpenRouter Free, Gemini, Groq, OpenAI) on the right.",
-      },
-      {
-        title: "3. Auto-Populate & Verify Skills",
-        description: "Click 'Auto-Populate Profile' to automatically extract your skills, target roles, and tenure.",
-      },
-    ],
-    proTip: "You can also manually add individual skills in the 'Add Skill to Inventory' section below.",
-  },
-  {
-    id: "searches",
-    stepNumber: 2,
-    title: "2. Discover a Job (Radar)",
-    subtitle:
-      "Configure multi-source background crawlers, save search criteria, and click 'Discover Now' to populate fresh opportunities into Step 3.",
-    badge: "Step 2 of 5",
-    icon: Radar,
-    accentColor: "text-purple-500",
-    targetPath: "/searches",
-    targetSelector: "#tour-search-card-run",
-    targetSelectors: [
-      "#tour-view-discovered-jobs",
-      "#tour-search-card-run",
-      "#tour-searches-new-btn",
-    ],
-    indicatorText: "Click 'Discover Now' ➔ View Discovered Jobs ➔ Job Explorer",
-    actionInstruction: "1️⃣ If no search exists, click '+ New Search' ➔ 2️⃣ On active card, click glowing 'Discover Now' ➔ 3️⃣ Click glowing 'View Discovered Jobs' to proceed to Step 3 (Job Explorer)!",
-    highlights: [
-      {
-        title: "1. Configure or Pick Search",
-        description: "Click '+ New Search' to set role title presets, target portals (LinkedIn, Indeed, JobStreet), and keywords.",
-      },
-      {
-        title: "2. Click 'Discover Now' on Active Card",
-        description: "Hit the glowing 'Discover Now' button on your active configuration to trigger live scraping.",
-      },
-      {
-        title: "3. Discovered Jobs Summary Popup",
-        description: "Review new opportunities discovered and duplicates filtered in the completion popup.",
-      },
-      {
-        title: "4. Click 'View Discovered Jobs' ➔ Step 3",
-        description: "Click the glowing button to proceed straight to Step 3 (Job Explorer) and inspect 0–100% Fit Scores!",
-      },
-    ],
-    proTip: "Triggering a search with daily frequency continuously surfaces fresh postings before they expire.",
-  },
-  {
-    id: "jobs",
-    stepNumber: 3,
-    title: "3. Job Explorer & Fit Analysis",
-    subtitle:
-      "After searches are triggered, review your populated opportunities here, inspect 0–100% Fit Scores, and evaluate matching skills.",
-    badge: "Step 3 of 5",
-    icon: Briefcase,
-    accentColor: "text-emerald-500",
-    targetPath: "/jobs",
-    targetSelector: "#tour-first-job-card",
-    targetSelectors: ["#tour-first-job-card", "#tour-jobs-filter-card"],
-    indicatorText: "Review discovered jobs and inspect Match Score & Skill Breakdown",
-    actionInstruction: "1️⃣ Review 0–100% Fit Scores on discovered jobs, 2️⃣ click an opportunity to inspect skills & verified link, and 3️⃣ bookmark or prepare for interview!",
-    highlights: [
-      {
-        title: "1. Evaluate 0–100% AI Fit Scores",
-        description: "Inspect verified matching skills, missing qualifications, and salary match before applying.",
-      },
-      {
-        title: "2. Discovered Opportunities Stream",
-        description: "Browse roles scraped across connected portals, sorted by match percentage and freshness.",
-      },
-      {
-        title: "3. Verify Employer Posting Link",
-        description: "Confirm whether the employer portal posting is still active before submitting your resume.",
-      },
-    ],
-    proTip: "Always click 'Verify Link' before applying to confirm the employer portal has not closed the posting.",
-  },
-  {
-    id: "prep",
-    stepNumber: 4,
-    title: "4. AI Interview Prep Studio",
-    subtitle:
-      "Prepare for recruiter screens and technical rounds with tailored STAR answers and architectural talking points.",
-    badge: "Step 4 of 5",
-    icon: GraduationCap,
-    accentColor: "text-amber-500",
-    targetPath: "/prep",
-    targetSelector: "#tour-prep-generate-btn",
-    targetSelectors: ["#tour-prep-generate-btn"],
-    indicatorText: "Select an opportunity and click 'Generate Prep Kit'",
-    actionInstruction: "Generate role-specific STAR answers, skill gap coaching, and deep-dive technical Q&A",
-    highlights: [
-      {
-        title: "STAR Method Answer Models",
-        description: "Generates Situation, Task, Action, and Result structured answers tailored to the target role.",
-      },
-      {
-        title: "Skill Gap & Talking Points",
-        description: "Identifies technical gaps from job postings and suggests strategic talking points to bridge them.",
-      },
-      {
-        title: "Deep-Dive Technical Scenarios",
-        description: "Practice system design challenges and tricky questions specific to the company's tech stack.",
-      },
-    ],
-    proTip: "Generate prep sheets before your initial recruiter screen to have crisp metrics and examples ready.",
-  },
-  {
-    id: "resume",
-    stepNumber: 5,
-    title: "5. ATS Resume Studio & Builder",
-    subtitle:
-      "Craft bespoke, ATS-optimized resumes customized for every opportunity to maximize interview callbacks.",
-    badge: "Step 5 of 5",
-    icon: FileText,
-    accentColor: "text-rose-500",
-    targetPath: "/resume",
-    targetSelector: "#tour-resume-pdf-btn",
-    indicatorText: "Select industry template and click 'Download ATS PDF'",
-    actionInstruction: "Export a machine-parseable, pixel-perfect 1-page ATS PDF ready to submit",
-    highlights: [
-      {
-        title: "Role-Specific Tailoring",
-        description: "Rewrites bullet points to highlight the exact keywords and achievements employers search for.",
-      },
-      {
-        title: "ATS Match Score & Keyword Audit",
-        description: "Inspect missing technical keywords, formatting compliance, and impact score before applying.",
-      },
-      {
-        title: "Export to Clean PDF & Markdown",
-        description: "Download polished, ATS-safe resumes with one click formatted for applicant tracking systems.",
-      },
-    ],
-    proTip: "Tailoring your resume to match the job description's top keywords drastically improves ATS pass rates.",
-  },
-];
+const FLAGS_KEY = "sakto_checklist_flags"; // sessionStorage: local-only steps
+const WIZARD_DISMISSED_KEY = "sakto_setup_dismissed"; // sessionStorage
+const CHECKLIST_HIDDEN_KEY = "sakto_checklist_hidden"; // sessionStorage
+const SEEN_BEFORE_KEY = "sakto_seen_before"; // localStorage: has visited on this device
+
+function readFlags(): Partial<Record<LocalChecklistStep, boolean>> {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(FLAGS_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
 
 interface OnboardingContextType {
-  isOpen: boolean;
-  isGoodLuckOpen: boolean;
-  currentStepIndex: number;
-  currentStep: OnboardingStep;
-  startTour: () => void;
-  nextStep: () => void;
-  prevStep: () => void;
-  skipStep: () => void;
-  jumpToStep: (index: number) => void;
-  closeTour: () => void;
-  completeTour: () => void;
-  openGoodLuckModal: () => void;
-  closeGoodLuckModal: () => void;
+  loaded: boolean;
+  profile: CandidateProfile | null;
+  jobsCount: number;
+  items: ChecklistItem[];
+  nextItem: ChecklistItem | null;
+  doneCount: number;
+  isComplete: boolean;
+  isWorkspaceEmpty: boolean;
+  /** True when this device has used sakto ka before (so "welcome back" copy fits). */
+  isReturning: boolean;
+  isWizardOpen: boolean;
+  openWizard: () => void;
+  closeWizard: (opts?: { dismissed?: boolean }) => void;
+  checklistHidden: boolean;
+  setChecklistHidden: (hidden: boolean) => void;
+  refresh: () => Promise<void>;
 }
 
 const OnboardingContext = createContext<OnboardingContextType | undefined>(undefined);
 
 export const OnboardingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const router = useRouter();
   const pathname = usePathname();
-  const [isOpen, setIsOpen] = useState(false);
-  const [isGoodLuckOpen, setIsGoodLuckOpen] = useState(false);
-  const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const [profile, setProfile] = useState<CandidateProfile | null>(null);
+  const [jobsCount, setJobsCount] = useState(0);
+  const [flags, setFlags] = useState<Partial<Record<LocalChecklistStep, boolean>>>({});
+  const [isWizardOpen, setWizardOpen] = useState(false);
+  const [isReturning, setReturning] = useState(false);
+  const [checklistHidden, setChecklistHiddenState] = useState(false);
+  const autoOpened = useRef(false);
 
-  // Check initial visit
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
+  const refresh = useCallback(async () => {
     try {
-      const hasCompleted = localStorage.getItem(ONBOARDING_STORAGE_KEY);
-      if (!hasCompleted) {
-        const timer = setTimeout(() => {
-          setIsOpen(true);
-          setCurrentStepIndex(0);
-        }, 700);
-        return () => clearTimeout(timer);
-      }
+      const [p, jobs] = await Promise.all([getCandidateProfile(), getJobs().catch(() => [])]);
+      setProfile(p);
+      setJobsCount(jobs.length);
     } catch {
-      // ignore
+      // Backend unreachable: leave the checklist as-is rather than flashing the wizard.
+    } finally {
+      setLoaded(true);
     }
   }, []);
 
-  // Update target element highlighting in DOM
+  // First load: session flags, device memory, data.
   useEffect(() => {
-    if (!isOpen || currentStepIndex === 0) {
-      // Remove any leftover tour highlight classes
-      document.querySelectorAll(".tour-highlight-active").forEach((el) => {
-        el.classList.remove("tour-highlight-active");
-      });
-      return;
+    try {
+      setFlags(readFlags());
+      setChecklistHiddenState(window.sessionStorage.getItem(CHECKLIST_HIDDEN_KEY) === "1");
+      setReturning(window.localStorage.getItem(SEEN_BEFORE_KEY) === "1");
+    } catch {
+      // storage blocked: run without memory
     }
+    refresh();
+  }, [refresh]);
 
-    const step = ONBOARDING_STEPS[currentStepIndex];
-    const selectors = step?.targetSelectors || (step?.targetSelector ? [step.targetSelector] : []);
-    if (selectors.length === 0) return;
+  // Keep counts fresh as the user moves around.
+  useEffect(() => {
+    if (loaded) refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
-    const timer = setTimeout(() => {
-      // Clean up previous highlights
-      document.querySelectorAll(".tour-highlight-active").forEach((el) => {
-        el.classList.remove("tour-highlight-active");
-      });
-
-      // Special dynamic highlighting for Step 2 (Automated Job Searches)
-      if (currentStepIndex === 2) {
-        // Priority 1: If Discovery Result modal is open, glow the "View Discovered Jobs" button!
-        const viewJobsBtn = document.querySelector("#tour-view-discovered-jobs") as HTMLButtonElement | null;
-        if (viewJobsBtn) {
-          viewJobsBtn.classList.add("tour-highlight-active");
-          viewJobsBtn.scrollIntoView({ behavior: "smooth", block: "center" });
-          return;
-        }
-
-        // Priority 2: If Create Search modal or other modal is open, let modal internal steps handle highlighting
-        const isDialogOpen = document.querySelector('[role="dialog"]');
-        if (isDialogOpen) {
-          return;
-        }
-
-        // Priority 3: If active search card exists, glow "Discover Now"!
-        const discoverNowBtn = document.querySelector("#tour-search-card-run") as HTMLButtonElement | null;
-        if (discoverNowBtn && !discoverNowBtn.disabled) {
-          discoverNowBtn.classList.add("tour-highlight-active");
-          discoverNowBtn.scrollIntoView({ behavior: "smooth", block: "center" });
-          return;
-        }
-
-        // Priority 4: If no active search card exists yet, glow "+ New Search" button!
-        const newSearchBtn = document.querySelector("#tour-searches-new-btn") as HTMLButtonElement | null;
-        if (newSearchBtn) {
-          newSearchBtn.classList.add("tour-highlight-active");
-          newSearchBtn.scrollIntoView({ behavior: "smooth", block: "nearest" });
-          return;
-        }
-        return;
-      }
-
-      // If a modal/dialog is currently open, DO NOT glow anything on the background page
-      const isDialogOpen = document.querySelector('[role="dialog"]');
-      if (isDialogOpen) {
-        return;
-      }
-
-      // Default highlight logic for other steps
-      selectors.forEach((sel) => {
-        document.querySelectorAll(sel).forEach((el) => {
-          // If task is marked done, do not make it glow!
-          if (el.getAttribute("data-tour-done") === "true") {
-            return;
-          }
-          el.classList.add("tour-highlight-active");
-        });
-      });
-
-      const firstEl = document.querySelector(selectors[0]);
-      if (firstEl && firstEl.getAttribute("data-tour-done") !== "true") {
-        firstEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      }
-    }, 300);
-
-    return () => {
-      clearTimeout(timer);
-      document.querySelectorAll(".tour-highlight-active").forEach((el) => {
-        el.classList.remove("tour-highlight-active");
+  useEffect(() => {
+    const onChanged = () => refresh();
+    const onStep = (e: Event) => {
+      const step = (e as CustomEvent<{ step: LocalChecklistStep }>).detail?.step;
+      if (!step) return;
+      setFlags((prev) => {
+        if (prev[step]) return prev;
+        const next = { ...prev, [step]: true };
+        try {
+          window.sessionStorage.setItem(FLAGS_KEY, JSON.stringify(next));
+        } catch {}
+        return next;
       });
     };
-  }, [isOpen, currentStepIndex, pathname]);
+    const onOpenWizard = () => setWizardOpen(true);
+    window.addEventListener("profile-updated", onChanged);
+    window.addEventListener("workspace-changed", onChanged);
+    window.addEventListener("checklist-step", onStep);
+    window.addEventListener("open-setup-wizard", onOpenWizard);
+    window.addEventListener("focus", onChanged);
+    return () => {
+      window.removeEventListener("profile-updated", onChanged);
+      window.removeEventListener("workspace-changed", onChanged);
+      window.removeEventListener("checklist-step", onStep);
+      window.removeEventListener("open-setup-wizard", onOpenWizard);
+      window.removeEventListener("focus", onChanged);
+    };
+  }, [refresh]);
 
-  const jumpToStep = useCallback(
-    (index: number) => {
-      const targetStep = ONBOARDING_STEPS[index];
-      if (!targetStep) return;
+  const hasResume = !!profile && (profile.skills.length > 0 || !!profile.summary);
+  const hasRole = !!profile && profile.target_roles.length > 0;
+  const isWorkspaceEmpty = loaded && !!profile && !hasResume && !hasRole && jobsCount === 0;
 
-      setCurrentStepIndex(index);
-      if (targetStep.targetPath && pathname !== targetStep.targetPath) {
-        router.push(targetStep.targetPath);
-      }
-    },
-    [pathname, router]
+  // Re-offer setup whenever the workspace is empty, unless skipped this session.
+  useEffect(() => {
+    if (!isWorkspaceEmpty || autoOpened.current) return;
+    autoOpened.current = true;
+    try {
+      if (window.sessionStorage.getItem(WIZARD_DISMISSED_KEY) === "1") return;
+    } catch {}
+    const t = setTimeout(() => setWizardOpen(true), 350);
+    return () => clearTimeout(t);
+  }, [isWorkspaceEmpty]);
+
+  const openWizard = useCallback(() => setWizardOpen(true), []);
+
+  const closeWizard = useCallback((opts?: { dismissed?: boolean }) => {
+    setWizardOpen(false);
+    try {
+      window.localStorage.setItem(SEEN_BEFORE_KEY, "1");
+      if (opts?.dismissed) window.sessionStorage.setItem(WIZARD_DISMISSED_KEY, "1");
+    } catch {}
+  }, []);
+
+  const setChecklistHidden = useCallback((hidden: boolean) => {
+    setChecklistHiddenState(hidden);
+    try {
+      window.sessionStorage.setItem(CHECKLIST_HIDDEN_KEY, hidden ? "1" : "0");
+    } catch {}
+  }, []);
+
+  const items: ChecklistItem[] = useMemo(
+    () => [
+      {
+        id: "resume",
+        label: "Add your resume",
+        hint: "We pull out your skills so every job can be scored.",
+        href: "/profile",
+        cta: "Add resume",
+        done: hasResume,
+      },
+      {
+        id: "role",
+        label: "Pick a target role",
+        hint: "Tell us what you're looking for and where.",
+        href: "/profile",
+        cta: "Pick role",
+        done: hasRole,
+      },
+      {
+        id: "search",
+        label: "Find your first jobs",
+        hint: "Run a job search, or paste a job link with Add job.",
+        href: "/searches",
+        cta: "Find jobs",
+        done: jobsCount > 0,
+      },
+      {
+        id: "fit",
+        label: "Read a job's Fit Facts",
+        hint: "Open any job to see why it scored the way it did.",
+        href: "/jobs",
+        cta: "Open jobs",
+        done: !!flags.fit,
+      },
+      {
+        id: "tailor",
+        label: "Tailor your resume to a job",
+        hint: "Match your resume to the words a posting uses.",
+        href: "/resume",
+        cta: "Tailor resume",
+        done: !!flags.tailor,
+      },
+    ],
+    [hasResume, hasRole, jobsCount, flags.fit, flags.tailor]
   );
 
-  const startTour = useCallback(() => {
-    setIsOpen(true);
-    jumpToStep(1); // Jump straight to Step 1 (/profile)
-  }, [jumpToStep]);
+  const doneCount = items.filter((i) => i.done).length;
+  const nextItem = items.find((i) => !i.done) || null;
 
-  const closeTour = useCallback(() => {
-    setIsOpen(false);
-    try {
-      localStorage.setItem(ONBOARDING_STORAGE_KEY, "true");
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  const openGoodLuckModal = useCallback(() => {
-    setIsGoodLuckOpen(true);
-  }, []);
-
-  const closeGoodLuckModal = useCallback(() => {
-    setIsGoodLuckOpen(false);
-  }, []);
-
-  const completeTour = useCallback(() => {
-    closeTour();
-    setIsGoodLuckOpen(true);
-    router.push("/");
-  }, [closeTour, router]);
-
-  const nextStep = useCallback(() => {
-    if (currentStepIndex < ONBOARDING_STEPS.length - 1) {
-      jumpToStep(currentStepIndex + 1);
-    } else {
-      completeTour();
-    }
-  }, [currentStepIndex, jumpToStep, completeTour]);
-
-  const prevStep = useCallback(() => {
-    if (currentStepIndex > 1) {
-      jumpToStep(currentStepIndex - 1);
-    } else if (currentStepIndex === 1) {
-      setCurrentStepIndex(0); // Return to welcome modal
-    }
-  }, [currentStepIndex, jumpToStep]);
-
-  const skipStep = useCallback(() => {
-    nextStep();
-  }, [nextStep]);
-
-  const currentStep = ONBOARDING_STEPS[currentStepIndex] || ONBOARDING_STEPS[0];
-
-  const value = useMemo(
+  const value = useMemo<OnboardingContextType>(
     () => ({
-      isOpen,
-      isGoodLuckOpen,
-      currentStepIndex,
-      currentStep,
-      startTour,
-      nextStep,
-      prevStep,
-      skipStep,
-      jumpToStep,
-      closeTour,
-      completeTour,
-      openGoodLuckModal,
-      closeGoodLuckModal,
+      loaded,
+      profile,
+      jobsCount,
+      items,
+      nextItem,
+      doneCount,
+      isComplete: doneCount === items.length,
+      isWorkspaceEmpty,
+      isReturning,
+      isWizardOpen,
+      openWizard,
+      closeWizard,
+      checklistHidden,
+      setChecklistHidden,
+      refresh,
     }),
     [
-      isOpen,
-      isGoodLuckOpen,
-      currentStepIndex,
-      currentStep,
-      startTour,
-      nextStep,
-      prevStep,
-      skipStep,
-      jumpToStep,
-      closeTour,
-      completeTour,
-      openGoodLuckModal,
-      closeGoodLuckModal,
+      loaded,
+      profile,
+      jobsCount,
+      items,
+      nextItem,
+      doneCount,
+      isWorkspaceEmpty,
+      isReturning,
+      isWizardOpen,
+      openWizard,
+      closeWizard,
+      checklistHidden,
+      setChecklistHidden,
+      refresh,
     ]
   );
 
@@ -450,8 +250,6 @@ export const OnboardingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
 export const useOnboarding = (): OnboardingContextType => {
   const context = useContext(OnboardingContext);
-  if (!context) {
-    throw new Error("useOnboarding must be used within an OnboardingProvider");
-  }
+  if (!context) throw new Error("useOnboarding must be used within an OnboardingProvider");
   return context;
 };

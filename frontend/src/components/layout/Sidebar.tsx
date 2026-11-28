@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LayoutGroup, motion } from "motion/react";
 import {
   Home03Icon as HomeIcon,
   Search01Icon as SearchIcon,
@@ -20,6 +21,7 @@ import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { AppLogo } from "@/components/layout/AppLogo";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { TikTokIcon, GitHubIcon } from "@/components/layout/SocialIcons";
+import { MotionProvider } from "@/components/motion/MotionProvider";
 import { cn } from "@/lib/utils";
 
 type Flavour = "home" | "find" | "apply" | "prepare" | "settings";
@@ -32,7 +34,7 @@ interface NavItem {
 }
 
 const GROUPS: { label?: string; flavour: Flavour; items: NavItem[] }[] = [
-  { flavour: "home", items: [{ name: "Home", href: "/", icon: HomeIcon }] },
+  { flavour: "home", items: [{ name: "Home", href: "/app", icon: HomeIcon }] },
   {
     label: "Find",
     flavour: "find",
@@ -76,6 +78,7 @@ export const Sidebar: React.FC = () => {
   const pathname = usePathname();
   const { profile } = useOnboarding();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
 
   const [coverLetterOpen, setCoverLetterOpen] = useState(false);
   const [coverLetterJob, setCoverLetterJob] = useState<Job | null>(null);
@@ -100,7 +103,10 @@ export const Sidebar: React.FC = () => {
     };
   }, []);
 
-  useEffect(() => setMobileOpen(false), [pathname]);
+  useEffect(() => {
+    setMobileOpen(false);
+    setPendingHref(null);
+  }, [pathname]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -112,10 +118,11 @@ export const Sidebar: React.FC = () => {
   const name = profile?.full_name?.trim();
   const skills = profile?.skills.length ?? 0;
 
+  // layoutRoot: the rail is sticky, so the active pill measures against the rail, not the scrolled page.
   const content = (
-    <div className="flex h-full flex-col bg-rail text-rail-foreground">
+    <motion.div layoutRoot className="flex h-full flex-col bg-rail text-rail-foreground">
       <div className="flex items-center justify-between px-5 pb-4 pt-5">
-        <Link href="/" className="flex items-center gap-2.5 rounded-xl focus-visible:ring-offset-rail">
+        <Link href="/app" className="flex items-center gap-2.5 rounded-xl focus-visible:ring-offset-rail">
           <AppLogo size="md" />
           <span className="font-display text-[1.45rem] leading-none text-mango">sakto ka</span>
         </Link>
@@ -131,7 +138,7 @@ export const Sidebar: React.FC = () => {
         )}
       </div>
 
-      <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 pb-4 pt-1">
+      <motion.nav layoutScroll aria-label="Main" className="isolate flex-1 space-y-5 overflow-y-auto px-3 pb-4 pt-1">
         {GROUPS.map((group) => (
           <div key={group.flavour}>
             {group.label && (
@@ -141,29 +148,48 @@ export const Sidebar: React.FC = () => {
             )}
             <ul className="space-y-0.5">
               {group.items.map((item) => {
-                const active = item.href ? (item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)) : false;
+                const matches = (path: string) =>
+                  item.href ? (item.href === "/app" ? path === "/app" : path.startsWith(item.href)) : false;
+                const current = matches(pathname);
+                const active = matches(pendingHref ?? pathname);
                 const Icon = item.icon;
                 const inner = (
                   <>
+                    {/* One raised pill that travels to the page you open, so the move between sections is visible. */}
+                    {active && (
+                      <motion.span
+                        layoutId="nav-active"
+                        aria-hidden="true"
+                        className="absolute inset-0 -z-10 rounded-xl bg-rail-raised"
+                      />
+                    )}
                     <span
                       className={cn(
-                        "grid h-8 w-8 place-items-center rounded-[10px] transition-colors duration-200",
+                        "relative grid h-8 w-8 place-items-center rounded-[10px] transition-colors duration-200",
                         active ? TILE[group.flavour].active : cn("bg-rail-raised/0", TILE[group.flavour].idle)
                       )}
                     >
                       <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
                     </span>
-                    <span>{item.name}</span>
+                    <span className="relative">{item.name}</span>
                   </>
                 );
                 const cls = cn(
-                  "flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-[15px] font-semibold transition-colors duration-200 focus-visible:ring-offset-rail",
-                  active ? "bg-rail-raised text-white" : "text-rail-foreground/85 hover:bg-rail-raised/60 hover:text-white"
+                  "relative flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-[15px] font-semibold transition-colors duration-200 focus-visible:ring-offset-rail",
+                  active ? "text-white" : "text-rail-foreground/85 hover:bg-rail-raised/60 hover:text-white"
                 );
                 return (
                   <li key={item.name}>
                     {item.href ? (
-                      <Link href={item.href} aria-current={active ? "page" : undefined} className={cls}>
+                      <Link
+                        href={item.href}
+                        aria-current={current ? "page" : undefined}
+                        className={cls}
+                        onClick={(e) => {
+                          // A plain click: show the move now rather than when the route commits.
+                          if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) setPendingHref(item.href!);
+                        }}
+                      >
                         {inner}
                       </Link>
                     ) : (
@@ -187,7 +213,7 @@ export const Sidebar: React.FC = () => {
             </ul>
           </div>
         ))}
-      </nav>
+      </motion.nav>
 
       <div className="space-y-3 border-t border-rail-raised px-4 py-4">
         <Link
@@ -255,22 +281,24 @@ export const Sidebar: React.FC = () => {
           </span>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 
   return (
-    <>
-      <aside className="sticky top-0 z-30 hidden h-screen w-64 shrink-0 border-r border-rail-raised md:flex md:flex-col">{content}</aside>
+    <MotionProvider>
+      <aside className="sticky top-0 z-30 hidden h-screen w-64 shrink-0 border-r border-rail-raised md:flex md:flex-col">
+        <LayoutGroup id="rail">{content}</LayoutGroup>
+      </aside>
 
       {mobileOpen && (
         <div role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-50 flex md:hidden">
           <div
-            className="fixed inset-0 bg-[hsl(162_47%_5%/0.55)] animate-in fade-in duration-200"
+            className="fixed inset-0 bg-[hsl(200_10%_9%/0.5)] animate-in fade-in duration-200"
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
           <div className="relative z-10 h-full w-72 max-w-[85vw] overflow-y-auto shadow-2xl animate-in slide-in-from-left duration-300">
-            {content}
+            <LayoutGroup id="drawer">{content}</LayoutGroup>
           </div>
         </div>
       )}
@@ -282,6 +310,6 @@ export const Sidebar: React.FC = () => {
         initialUrl={coverLetterUrl}
         initialTab={coverLetterTab}
       />
-    </>
+    </MotionProvider>
   );
 };

@@ -2,35 +2,36 @@
 @tailwind components;
 @tailwind utilities;
 
-/* sakto ka — Snack Pack tokens.
-   Ground: cool wrapper-white. Shell: seaweed. Flavours: mango (next step only),
-   calamansi (apply / done / find), watermelon (prepare / alerts). */
+/* sakto ka — tokens, shared with the landing page.
+   Ground: pearl white (no grain). Ink: near-black text, primary and the rail.
+   Dark: neutral charcoal. Flavours: mango (next step only), calamansi
+   (apply / done / find), watermelon (prepare / alerts). */
 @layer base {
   :root {
-    --background: 96 22% 95.5%;
-    --foreground: 159 35% 10%;
+    --background: 36 20% 98.4%;
+    --foreground: 200 10% 9%;
 
     --card: 0 0% 100%;
-    --card-foreground: 159 35% 10%;
+    --card-foreground: 200 10% 9%;
     --popover: 0 0% 100%;
-    --popover-foreground: 159 35% 10%;
+    --popover-foreground: 200 10% 9%;
 
-    --primary: 162 47% 11%;
-    --primary-foreground: 96 22% 96%;
+    --primary: 200 10% 9%;
+    --primary-foreground: 36 20% 98.4%;
 
-    --secondary: 129 18% 92%;
-    --secondary-foreground: 159 35% 12%;
-    --muted: 129 18% 92%;
-    --muted-foreground: 152 8% 36%;
-    --accent: 129 18% 90%;
-    --accent-foreground: 159 35% 10%;
+    --secondary: 36 14% 95%;
+    --secondary-foreground: 200 10% 9%;
+    --muted: 36 14% 95%;
+    --muted-foreground: 30 5% 37%;
+    --accent: 36 14% 94%;
+    --accent-foreground: 200 10% 9%;
 
     --destructive: 357 67% 48%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 129 11% 87%;
-    --input: 129 11% 82%;
-    --ring: 162 47% 18%;
+    --border: 36 10% 90%;
+    --input: 36 8% 84%;
+    --ring: 200 10% 20%;
 
     /* Flavours */
     --mango: 40 100% 58%;
@@ -45,56 +46,56 @@
     --melon-ink: 357 70% 38%;
 
     /* Shell rail */
-    --rail: 162 47% 11%;
-    --rail-raised: 160 40% 16%;
-    --rail-foreground: 148 30% 88%;
-    --rail-muted: 155 18% 58%;
+    --rail: 200 10% 9%;
+    --rail-raised: 200 6% 17%;
+    --rail-foreground: 36 14% 90%;
+    --rail-muted: 30 5% 62%;
 
-    --mascot-line: 159 35% 10%;
+    --mascot-line: 200 10% 9%;
     --radius: 1.125rem;
 
     /* Paper: the house material (scissor-cut sheets) */
     --paper: 0 0% 100%;
-    --paper-edge: 129 12% 80%;
+    --paper-edge: 36 8% 80%;
     --paper-edge-alpha: 0.55;
-    --paper-shade: 159 35% 10%;
+    --paper-shade: 30 14% 18%;
     --paper-shadow-1: 0.13;
     --paper-shadow-2: 0.11;
-    --sea-soft: 162 22% 90%;
+    --sea-soft: 36 12% 92.5%;
     --paper-cala: var(--cala-soft);
     --paper-mango: var(--mango-soft);
     --paper-melon: var(--melon-soft);
     --paper-tint-edge: 0.4;
-    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.06 0 0 0 0 0.13 0 0 0 0 0.10 0.22 0 0 0 -0.07'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    --grain: none;
     --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
     --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
     --dur-pop: 240ms;
   }
 
   .dark {
-    --background: 162 47% 11%;
-    --foreground: 135 24% 93%;
+    --background: 36 6% 7.5%;
+    --foreground: 36 14% 93%;
 
-    --card: 168 43% 13%;
-    --card-foreground: 135 24% 93%;
-    --popover: 168 43% 14%;
-    --popover-foreground: 135 24% 93%;
+    --card: 36 5% 11%;
+    --card-foreground: 36 14% 93%;
+    --popover: 36 5% 12%;
+    --popover-foreground: 36 14% 93%;
 
-    --primary: 135 24% 93%;
-    --primary-foreground: 162 47% 11%;
+    --primary: 36 14% 93%;
+    --primary-foreground: 36 6% 7.5%;
 
-    --secondary: 165 38% 17%;
-    --secondary-foreground: 135 24% 93%;
-    --muted: 165 38% 16.5%;
-    --muted-foreground: 150 14% 70%;
-    --accent: 165 36% 19%;
-    --accent-foreground: 135 24% 93%;
+    --secondary: 36 5% 15%;
+    --secondary-foreground: 36 14% 93%;
+    --muted: 36 5% 14.5%;
+    --muted-foreground: 30 6% 68%;
+    --accent: 36 5% 17%;
+    --accent-foreground: 36 14% 93%;
 
     --destructive: 357 75% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 163 33% 21%;
-    --input: 163 30% 27%;
+    --border: 36 5% 19%;
+    --input: 36 5% 25%;
     --ring: 40 100% 58%;
 
     --mango: 40 100% 60%;
@@ -108,25 +109,25 @@
     --melon-soft: 357 35% 19%;
     --melon-ink: 357 90% 78%;
 
-    --mascot-line: 148 30% 86%;
+    --mascot-line: 36 14% 88%;
 
-    --paper: 168 43% 13%;
-    --paper-edge: 148 30% 86%;
+    --paper: 36 5% 11%;
+    --paper-edge: 36 14% 88%;
     --paper-edge-alpha: 0.09;
     --paper-shade: 0 0% 0%;
     --paper-shadow-1: 0.45;
     --paper-shadow-2: 0.32;
-    --sea-soft: 165 34% 19%;
-    /* Dark tinted paper: deep seaweed stock with a hint of flavour */
-    --paper-cala: 128 26% 15.5%;
-    --paper-mango: 52 22% 15.5%;
-    --paper-melon: 352 18% 16.5%;
+    --sea-soft: 36 5% 17%;
+    /* Dark tinted paper: charcoal stock with a hint of flavour */
+    --paper-cala: 96 14% 14%;
+    --paper-mango: 40 18% 14%;
+    --paper-melon: 355 14% 15%;
     --paper-tint-edge: 0.5;
-    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.86 0 0 0 0 0.93 0 0 0 0 0.89 0.16 0 0 0 -0.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-    --rail: 162 51% 7.5%;
-    --rail-raised: 165 38% 15%;
-    --rail-foreground: 148 30% 88%;
-    --rail-muted: 155 15% 58%;
+    --grain: none;
+    --rail: 36 6% 5.5%;
+    --rail-raised: 36 5% 13%;
+    --rail-foreground: 36 14% 88%;
+    --rail-muted: 30 5% 58%;
   }
 }
 
@@ -281,6 +282,74 @@
   border-radius: 27px 31px 28px 30px / 30px 27px 31px 28px !important;
   box-shadow: 0 1px 1px hsl(var(--paper-shade) / var(--paper-shadow-1)),
     0 30px 60px -24px hsl(var(--paper-shade) / calc(var(--paper-shadow-2) * 3)) !important;
+}
+
+/* ── Landing page: the app's pearl-and-ink palette, but always light (even
+   when the app is in dark mode) and without the paper material. Every token a
+   landing component reads is re-declared here so the html.dark tokens never
+   leak in. ── */
+.landing,
+.dark .landing {
+  color-scheme: light;
+  --background: 36 20% 98.4%;
+  --foreground: 200 10% 9%;
+  --card: 0 0% 100%;
+  --card-foreground: 200 10% 9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 200 10% 9%;
+  --primary: 200 10% 9%;
+  --primary-foreground: 36 20% 98.4%;
+  --secondary: 36 14% 95%;
+  --secondary-foreground: 200 10% 9%;
+  --muted: 36 14% 95%;
+  --muted-foreground: 30 5% 37%;
+  --accent: 36 14% 94%;
+  --accent-foreground: 200 10% 9%;
+  --border: 36 10% 90%;
+  --input: 36 8% 84%;
+  --ring: 200 10% 20%;
+  --mango: 40 100% 58%;
+  --mango-soft: 42 100% 93%;
+  --mango-ink: 35 100% 13%;
+  --mango-deep: 40 100% 41%;
+  --cala: 92 51% 51%;
+  --cala-soft: 92 52% 92%;
+  --cala-ink: 96 70% 22%;
+  --melon: 357 86% 64%;
+  --melon-soft: 357 90% 95%;
+  --melon-ink: 357 70% 38%;
+  --mascot-line: 200 10% 9%;
+  --lift: 0 1px 2px hsl(30 12% 20% / 0.05), 0 22px 48px -22px hsl(30 14% 18% / 0.2);
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+/* The REVIEW chip brightens its text for dark surfaces; the landing has none. */
+.dark .landing .dark\:text-mango { color: hsl(var(--mango-ink)); }
+.dark .landing .dark\:fill-white { fill: #171717; }
+html:has(.landing),
+html:has(.landing) body { background-color: hsl(36 20% 98.4%); color-scheme: light !important; }
+.shadow-lift { box-shadow: var(--lift); }
+
+/* Infinite marquee (landing job sources). Two identical lists; sliding by -50%
+   lands the second exactly where the first began, so the loop has no seam. */
+@keyframes marquee-slide { to { transform: translateX(-50%); } }
+.marquee {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+}
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-slide 48s linear infinite;
+}
+.marquee:hover .marquee-track { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .marquee { -webkit-mask-image: none; mask-image: none; }
+  .marquee-track { animation: none; width: auto; }
+  .marquee-track { justify-content: center; }
+  .marquee-list { flex-wrap: wrap; justify-content: center; row-gap: 1.25rem; }
+  .marquee-copy { display: none; }
 }
 
 /* ── Motion law: one pop (240ms, one overshoot); entrances ease out from visible ── */

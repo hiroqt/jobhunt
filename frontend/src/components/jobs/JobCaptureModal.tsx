@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Link01Icon as LinkIcon,
@@ -32,12 +32,17 @@ import { Spinner } from "@/components/brand/Spinner";
 import { ProviderSelect } from "@/components/brand/ProviderSelect";
 import { FitFacts } from "@/components/brand/FitFacts";
 import { VerdictChip } from "@/components/brand/VerdictChip";
+import { CountUp } from "@/components/motion/CountUp";
+import { celebrate } from "@/lib/celebrate";
 import { formatSalaryRange } from "@/lib/utils";
 
 interface JobCaptureModalProps {
   isOpen: boolean;
   onClose: () => void;
   onJobCreated?: (job: Job) => void;
+  /** Prefill from elsewhere (e.g. a job pasted on the landing page). */
+  initialUrl?: string;
+  initialText?: string;
 }
 
 const FB_PATTERN = /(?:facebook\.com|fb\.watch|fb\.me)/i;
@@ -48,6 +53,8 @@ export const JobCaptureModal: React.FC<JobCaptureModalProps> = ({
   isOpen,
   onClose,
   onJobCreated,
+  initialUrl,
+  initialText,
 }) => {
   const [tab, setTab] = useState<"url" | "text">("url");
   const [url, setUrl] = useState("");
@@ -64,6 +71,14 @@ export const JobCaptureModal: React.FC<JobCaptureModalProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   // Ignore answers that arrive after the window was closed or reset.
   const requestId = useRef(0);
+  const savedTickRef = useRef<HTMLSpanElement>(null);
+
+  // Marking a job as applied is a real-world step: a small burst of paper from the tick.
+  useEffect(() => {
+    if (savedStage !== "APPLIED") return;
+    const t = window.setTimeout(() => void celebrate(savedTickRef.current, { count: 34 }), 120);
+    return () => window.clearTimeout(t);
+  }, [savedStage]);
 
   const isFacebookUrl = Boolean(url && FB_PATTERN.test(url));
 
@@ -161,6 +176,20 @@ export const JobCaptureModal: React.FC<JobCaptureModalProps> = ({
     clearAll();
     onClose();
   };
+
+  // A prefilled open (e.g. a job pasted on the landing page) starts clean on the right tab.
+  useEffect(() => {
+    if (!isOpen || (!initialUrl && !initialText)) return;
+    clearAll();
+    if (initialUrl) {
+      setTab("url");
+      setUrl(initialUrl);
+    } else if (initialText) {
+      setTab("text");
+      setRawText(initialText);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialUrl, initialText]);
 
   const switchToText = () => {
     setTab("text");
@@ -364,7 +393,7 @@ export const JobCaptureModal: React.FC<JobCaptureModalProps> = ({
                   {salary && <p className="mt-1 text-sm font-bold text-foreground tabular">{salary}</p>}
                   <div className="mt-4 flex flex-wrap items-end gap-x-3 gap-y-2">
                     <p className="font-display text-[2.8rem] leading-none text-foreground tabular">
-                      {typeof job.match_score === "number" ? Math.round(job.match_score) : "–"}
+                      <CountUp value={job.match_score} duration={0.7} />
                       <span className="ml-1 font-sans text-sm font-bold text-muted-foreground">/100</span>
                     </p>
                     <VerdictChip verdict={job.recommendation} className="mb-1" />
@@ -374,6 +403,7 @@ export const JobCaptureModal: React.FC<JobCaptureModalProps> = ({
                   breakdown={breakdown}
                   score={job.match_score}
                   hideTotal
+                  animate
                   className="self-start"
                 />
               </section>
@@ -438,7 +468,10 @@ export const JobCaptureModal: React.FC<JobCaptureModalProps> = ({
                 ) : (
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                     <p role="status" className="flex min-w-0 flex-1 items-start gap-2.5 text-[15px] font-semibold text-foreground">
-                      <span className="animate-pop mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-cala text-[hsl(96_70%_12%)]">
+                      <span
+                        ref={savedTickRef}
+                        className="animate-pop mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-cala text-[hsl(96_70%_12%)]"
+                      >
                         <Check className="h-3.5 w-3.5" strokeWidth={3} />
                       </span>
                       <span>

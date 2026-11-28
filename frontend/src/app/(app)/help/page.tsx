@@ -59,7 +59,7 @@ export default function HelpPage() {
             Run setup
           </Button>
           <Button variant="outline" asChild>
-            <Link href="/">Open the checklist</Link>
+            <Link href="/app">Open the checklist</Link>
           </Button>
         </div>
       </header>

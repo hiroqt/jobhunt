@@ -121,6 +121,11 @@ export const SetupWizard: React.FC = () => {
 
   const [roles, setRoles] = useState<string[]>([]);
   const [years, setYears] = useState<number | null>(null);
+  // The real number of years (from the profile or the resume). The radio only
+  // offers buckets 0-3, so we save only when the user picks one, and never
+  // shrink a larger real value down to the "3+" bucket.
+  const [actualYears, setActualYears] = useState<number | null>(null);
+  const [yearsTouched, setYearsTouched] = useState(false);
   const [places, setPlaces] = useState<string[]>([]);
   const [workTypes, setWorkTypes] = useState<string[]>(["Remote", "Hybrid"]);
   const [saving, setSaving] = useState(false);
@@ -134,9 +139,15 @@ export const SetupWizard: React.FC = () => {
     setStep("resume");
     setParseError(null);
     setSaveError(null);
+    setYearsTouched(false);
     if (profile) {
-      if (profile.target_roles.length) setRoles(profile.target_roles.slice(0, 3));
-      if (profile.preferred_locations.length) setPlaces(profile.preferred_locations.slice(0, 5));
+      // Load the full lists: reopening setup must never drop roles or places.
+      if (profile.target_roles.length) setRoles(profile.target_roles);
+      if (profile.preferred_locations.length) setPlaces(profile.preferred_locations);
+      if (profile.years_of_experience) {
+        setActualYears(profile.years_of_experience);
+        setYears(Math.min(3, profile.years_of_experience));
+      }
       if (profile.workplace_types.length) setWorkTypes(profile.workplace_types.map(toLabel));
       if (profile.skills.length) setSkillsFound(profile.skills.map((s) => s.skill_name));
       if (profile.full_name) setFirstName(profile.full_name.split(" ")[0]);
@@ -153,12 +164,16 @@ export const SetupWizard: React.FC = () => {
     setParsing(true);
     setParseError(null);
     try {
-      const p = await uploadResume(file, pasteMode ? pasted : undefined);
+      // Send exactly one source: the pasted text in paste mode, the file otherwise.
+      const p = await uploadResume(pasteMode ? null : file, pasteMode ? pasted : undefined);
       setSkillsFound(p.skills.map((s) => s.skill_name));
       if (p.full_name) setFirstName(p.full_name.split(" ")[0]);
       if (p.target_roles.length && roles.length === 0) setRoles(p.target_roles.slice(0, 3));
       if (p.preferred_locations.length && places.length === 0) setPlaces(p.preferred_locations.slice(0, 5));
-      if (p.years_of_experience && years === null) setYears(Math.min(3, p.years_of_experience));
+      if (p.years_of_experience) {
+        setActualYears(p.years_of_experience);
+        if (!yearsTouched) setYears(Math.min(3, p.years_of_experience));
+      }
       notifyWorkspaceChanged();
     } catch (e) {
       setParseError(
@@ -175,9 +190,13 @@ export const SetupWizard: React.FC = () => {
     setSaving(true);
     setSaveError(null);
     try {
+      const yearsPatch =
+        yearsTouched && years !== null
+          ? { years_of_experience: years === 3 && (actualYears ?? 0) > 3 ? (actualYears as number) : years }
+          : {};
       await updateCandidateProfile({
         target_roles: roles,
-        years_of_experience: years ?? 0,
+        ...yearsPatch,
         preferred_locations: places,
         workplace_types: workTypes.map(toStored),
       });
@@ -201,6 +220,21 @@ export const SetupWizard: React.FC = () => {
   }${workTypes[0] ? `&work=${encodeURIComponent(workTypes[0])}` : ""}`;
 
   const resumeReady = skillsFound.length > 0;
+
+  function pickFile(f: File | null | undefined) {
+    if (!f) return;
+    const okType = /\.(pdf|txt)$/i.test(f.name) || f.type === "application/pdf" || f.type === "text/plain";
+    if (!okType) {
+      setParseError("That file type isn't supported. Use a PDF or TXT file, or paste the text instead.");
+      return;
+    }
+    if (f.size > 5 * 1024 * 1024) {
+      setParseError("That file is over 5 MB. Try a smaller PDF, or paste the text instead.");
+      return;
+    }
+    setParseError(null);
+    setFile(f);
+  }
 
   return (
     <DialogPrimitive.Root open={isWizardOpen} onOpenChange={(o) => !o && closeWizard({ dismissed: true })}>
@@ -350,8 +384,7 @@ export const SetupWizard: React.FC = () => {
                       onDrop={(e) => {
                         e.preventDefault();
                         setDragOver(false);
-                        const f = e.dataTransfer.files?.[0];
-                        if (f) setFile(f);
+                        pickFile(e.dataTransfer.files?.[0]);
                       }}
                       className={cn(
                         "flex w-full flex-col items-center gap-3 rounded-pack border-2 border-dashed px-6 py-10 text-center transition-colors",
@@ -382,7 +415,7 @@ export const SetupWizard: React.FC = () => {
                     type="file"
                     accept=".pdf,.txt,application/pdf,text/plain"
                     className="sr-only"
-                    onChange={(e) => setFile(e.target.files?.[0] || null)}
+                    onChange={(e) => pickFile(e.target.files?.[0])}
                   />
 
                   {parseError && (
@@ -447,7 +480,10 @@ export const SetupWizard: React.FC = () => {
                             name="setup-years"
                             className="sr-only"
                             checked={years === x.years}
-                            onChange={() => setYears(x.years)}
+                            onChange={() => {
+                              setYears(x.years);
+                              setYearsTouched(true);
+                            }}
                           />
                           <span className="block text-sm font-extrabold text-foreground">{x.label}</span>
                           <span className="block text-xs text-muted-foreground">{x.hint}</span>
@@ -547,7 +583,7 @@ export const SetupWizard: React.FC = () => {
                       <Button
                         variant="next"
                         size="lg"
-                        disabled={parsing || (!file && !pasted.trim())}
+                        disabled={parsing || (pasteMode ? !pasted.trim() : !file)}
                         onClick={readResume}
                       >
                         {parsing ? "Reading…" : "Read my resume"}

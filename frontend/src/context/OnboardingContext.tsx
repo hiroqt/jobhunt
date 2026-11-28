@@ -68,10 +68,13 @@ export const OnboardingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [isReturning, setReturning] = useState(false);
   const [checklistHidden, setChecklistHiddenState] = useState(false);
   const autoOpened = useRef(false);
+  const requestId = useRef(0);
 
   const refresh = useCallback(async () => {
+    const id = ++requestId.current;
     try {
       const [p, jobs] = await Promise.all([getCandidateProfile(), getJobs().catch(() => [])]);
+      if (id !== requestId.current) return; // a newer refresh already landed
       setProfile(p);
       setJobsCount(jobs.length);
     } catch {
@@ -134,7 +137,12 @@ export const OnboardingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   // Re-offer setup whenever the workspace is empty, unless skipped this session.
   useEffect(() => {
-    if (!isWorkspaceEmpty || autoOpened.current) return;
+    if (!isWorkspaceEmpty) {
+      // Arm again: if the server wipes the workspace later, offer setup again.
+      if (loaded && profile) autoOpened.current = false;
+      return;
+    }
+    if (autoOpened.current) return;
     autoOpened.current = true;
     try {
       if (window.sessionStorage.getItem(WIZARD_DISMISSED_KEY) === "1") return;

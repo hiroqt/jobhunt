@@ -3,12 +3,8 @@ import { Verdict } from "@/components/brand/VerdictChip";
 import { SOURCE_NAMES } from "@/lib/sources";
 
 /** Backend timestamps are UTC but usually arrive without a zone; read them as UTC. */
-export function parseServerDate(iso?: string | null): Date | null {
-  if (!iso) return null;
-  const hasZone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(iso);
-  const d = new Date(hasZone ? iso : `${iso}Z`);
-  return Number.isNaN(d.getTime()) ? null : d;
-}
+import { parseServerDate } from "@/lib/dates";
+export { parseServerDate };
 
 export function timeAgo(iso?: string | null): string | null {
   const d = parseServerDate(iso);

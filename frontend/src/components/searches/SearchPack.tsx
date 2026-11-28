@@ -22,6 +22,8 @@ interface SearchPackProps {
   /** This card's run button is the page's one next step. */
   isNext?: boolean;
   isRunning?: boolean;
+  /** Another search is running; only one run at a time keeps results unambiguous. */
+  anyRunning?: boolean;
   isNew?: boolean;
   onRun: () => void;
   onHistory: () => void;
@@ -29,7 +31,7 @@ interface SearchPackProps {
 }
 
 /** One saved search: what it looks for, where, which boards, and how the last run went. */
-export const SearchPack: React.FC<SearchPackProps> = ({ search, isNext, isRunning, isNew, onRun, onHistory, onDelete }) => {
+export const SearchPack: React.FC<SearchPackProps> = ({ search, isNext, isRunning, anyRunning, isNew, onRun, onHistory, onDelete }) => {
   const latest = search.executions?.[0];
   const where = [search.locations?.join(", "), search.remote_types?.map(workplaceLabel).join(", ")].filter(Boolean).join(" · ");
   const pay =
@@ -127,7 +129,7 @@ export const SearchPack: React.FC<SearchPackProps> = ({ search, isNext, isRunnin
             <History className="h-4 w-4" />
             History
           </Button>
-          <Button variant={isNext ? "next" : "default"} size="sm" onClick={onRun} disabled={isRunning} className="ml-auto sm:ml-1">
+          <Button variant={isNext ? "next" : "default"} size="sm" onClick={onRun} disabled={isRunning || anyRunning} className="ml-auto sm:ml-1">
             {isRunning ? (
               <>
                 <Spinner />

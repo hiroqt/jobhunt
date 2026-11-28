@@ -272,6 +272,7 @@ function SearchesContent() {
                   isNext={search.id === nextSearchId}
                   isNew={search.id === justCreatedId}
                   isRunning={runningSearchId === search.id}
+                  anyRunning={runningSearchId !== null}
                   onRun={() => handleRunSearch(search.id)}
                   onHistory={() => handleViewHistory(search)}
                   onDelete={() => {

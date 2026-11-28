@@ -29,6 +29,7 @@ import { Mascot } from "@/components/brand/Mascot";
 import { Notification } from "@/types";
 import { getNotifications, markAllNotificationsRead, markNotificationRead, resetGuestSession } from "@/lib/api";
 import { notifyWorkspaceChanged } from "@/lib/events";
+import { parseServerDate } from "@/lib/dates";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +45,9 @@ const TITLES: Record<string, string> = {
 };
 
 function timeAgo(iso: string) {
-  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  const at = parseServerDate(iso);
+  if (!at) return "";
+  const s = Math.max(0, (Date.now() - at.getTime()) / 1000);
   if (s < 60) return "just now";
   if (s < 3600) return `${Math.floor(s / 60)}m ago`;
   if (s < 86400) return `${Math.floor(s / 3600)}h ago`;

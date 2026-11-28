@@ -12,6 +12,7 @@ import {
 import { DashboardOverview, FollowUp, Job, MatchBreakdown } from "@/types";
 import { getDashboardOverview, getFollowUps, getJobMatchAnalysis, getJobs } from "@/lib/api";
 import { openAddJob, openCoverLetterStudio } from "@/lib/events";
+import { parseServerDate } from "@/lib/dates";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { SetupPack } from "@/components/home/SetupPack";
 import { MatchPack } from "@/components/home/MatchPack";
@@ -27,7 +28,8 @@ interface Counts {
 }
 
 function daysUntil(iso: string) {
-  const d = Math.round((new Date(iso).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
+  const due = parseServerDate(iso) ?? new Date(iso);
+  const d = Math.round((new Date(due).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
   if (d < 0) return `${-d} day${d === -1 ? "" : "s"} overdue`;
   if (d === 0) return "due today";
   if (d === 1) return "due tomorrow";
@@ -55,7 +57,7 @@ export default function HomePage() {
       if (cancelled) return;
       setOverview(ov);
       const dayAgo = Date.now() - 86400000;
-      setNewToday(jobs.filter((j) => new Date(j.created_at).getTime() > dayAgo).length);
+      setNewToday(jobs.filter((j) => (parseServerDate(j.created_at)?.getTime() ?? 0) > dayAgo).length);
       setCounts({
         found: jobs.length,
         applied: ov?.active_applications ?? 0,

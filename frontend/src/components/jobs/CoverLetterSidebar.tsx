@@ -35,6 +35,8 @@ interface CoverLetterSidebarProps {
   onClose: () => void;
   initialJob?: Job | null;
   initialUrl?: string;
+  /** Which tab to open on when no job or link is passed. */
+  initialTab?: "link" | "job";
   onJobExtracted?: (job: Job) => void;
 }
 
@@ -69,6 +71,7 @@ export const CoverLetterSidebar: React.FC<CoverLetterSidebarProps> = ({
   onClose,
   initialJob,
   initialUrl = "",
+  initialTab,
   onJobExtracted,
 }) => {
   // "link": write from a pasted job link; "job": write for a job already in the workspace
@@ -93,16 +96,21 @@ export const CoverLetterSidebar: React.FC<CoverLetterSidebarProps> = ({
 
   // Sync initial props whenever sidebar opens or props change
   useEffect(() => {
-    if (isOpen) {
-      if (initialJob) {
-        setSelectedJob(initialJob);
-        setActiveTab("job");
-      } else if (initialUrl) {
-        setUrl(initialUrl);
-        setActiveTab("link");
-      }
+    if (!isOpen) return;
+    // Every open starts from what the caller asked for; nothing from a
+    // previous job lingers.
+    if (initialJob) {
+      setSelectedJob(initialJob);
+      setActiveTab("job");
+    } else if (initialUrl) {
+      setSelectedJob(null);
+      setUrl(initialUrl);
+      setActiveTab("link");
+    } else {
+      setSelectedJob(null);
+      setActiveTab(initialTab ?? "link");
     }
-  }, [isOpen, initialJob, initialUrl]);
+  }, [isOpen, initialJob, initialUrl, initialTab]);
 
   // Load the workspace's jobs when the drawer opens
   useEffect(() => {

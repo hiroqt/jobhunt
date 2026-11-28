@@ -80,6 +80,7 @@ export const Sidebar: React.FC = () => {
   const [coverLetterOpen, setCoverLetterOpen] = useState(false);
   const [coverLetterJob, setCoverLetterJob] = useState<Job | null>(null);
   const [coverLetterUrl, setCoverLetterUrl] = useState<string>("");
+  const [coverLetterTab, setCoverLetterTab] = useState<"link" | "job" | undefined>(undefined);
 
   useEffect(() => {
     const openStudio = (e: Event) => {
@@ -87,6 +88,7 @@ export const Sidebar: React.FC = () => {
       const detail = (e as CustomEvent).detail || {};
       setCoverLetterJob(detail.job ?? null);
       setCoverLetterUrl(detail.url ?? "");
+      setCoverLetterTab(detail.tab);
       setCoverLetterOpen(true);
     };
     const openNav = () => setMobileOpen(true);
@@ -171,6 +173,7 @@ export const Sidebar: React.FC = () => {
                         onClick={() => {
                           setCoverLetterJob(null);
                           setCoverLetterUrl("");
+                          setCoverLetterTab(undefined);
                           setCoverLetterOpen(true);
                           setMobileOpen(false);
                         }}
@@ -277,6 +280,7 @@ export const Sidebar: React.FC = () => {
         onClose={() => setCoverLetterOpen(false)}
         initialJob={coverLetterJob}
         initialUrl={coverLetterUrl}
+        initialTab={coverLetterTab}
       />
     </>
   );

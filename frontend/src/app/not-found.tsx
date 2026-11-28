@@ -1,25 +1,27 @@
 import Link from "next/link";
-import {
-  Compass01Icon as Compass
-} from "hugeicons-react";
+import { Home01Icon as Home, Search01Icon as Search } from "hugeicons-react";
+import { Mascot } from "@/components/brand/Mascot";
+import { buttonVariants } from "@/components/ui/button";
 
 export default function NotFound() {
   return (
-    <div className="flex items-center justify-center min-h-[60vh] p-4">
-      <div className="max-w-md w-full border border-border bg-card rounded-xl text-center p-8 space-y-4 shadow-sm">
-        <Compass className="w-12 h-12 text-muted-foreground mx-auto" />
-        <div className="space-y-1">
-          <h2 className="text-2xl font-bold text-foreground">Page Not Found</h2>
-          <p className="text-sm text-muted-foreground">
-            The page you are looking for does not exist or has been moved.
+    <div className="flex min-h-[60vh] items-center justify-center py-10">
+      <div className="flex max-w-md flex-col items-center gap-5 text-center">
+        <Mascot state="thinking" size={132} />
+        <div className="space-y-2">
+          <h2 className="font-display text-[1.9rem] leading-tight text-foreground">We couldn't find that page.</h2>
+          <p className="text-[15px] leading-relaxed text-muted-foreground">
+            The link may be old, or the page has moved. Head back to Home, or look for your next job.
           </p>
         </div>
-        <Link
-          href="/"
-          className="inline-flex items-center justify-center rounded-xl text-sm font-semibold bg-primary text-primary-foreground shadow hover:bg-primary/90 h-10 px-5 transition-colors"
-        >
-          Return to Dashboard
-        </Link>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Link href="/" className={buttonVariants({ variant: "default" })}>
+            <Home className="h-4 w-4" /> Go to Home
+          </Link>
+          <Link href="/searches" className={buttonVariants({ variant: "outline" })}>
+            <Search className="h-4 w-4" /> Search jobs
+          </Link>
+        </div>
       </div>
     </div>
   );
